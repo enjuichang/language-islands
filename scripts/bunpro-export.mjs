@@ -43,7 +43,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     const key = process.env.BUNPRO_API_TOKEN?.trim() || await hiddenPrompt("Bunpro API key (Settings → API, input hidden): ");
     if (!key) throw Error("No key entered.");
     const read = paced(reader(key), {onWait: ms => console.log("Bunpro asked to wait " + Math.round(ms / 1000) + " s.")});
-    const source = await fetchVocabulary(read, {onProgress: console.log});
+    const source = await fetchVocabulary(read, {onProgress: text => console.log(text)});
     await writeFile(temporary, JSON.stringify(snapshotFile(source)) + "\n", {mode: 0o600, flag: "wx"});
     await rename(temporary, target);
     console.log("Saved " + source.words.length + " words to " + target + ". Drop this file on the Kotoba Islands settings page.");

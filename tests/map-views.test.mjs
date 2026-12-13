@@ -7,9 +7,10 @@ import {globeMesh, drawGlobe} from "../site/relief.js";
 import {camera} from "../site/map.js";
 import {groupSubtopics, subtopicLabels, subtopicZoom, wordLabels} from "../site/bunpro-map.js";
 import {atDate} from "../site/collection.js";
-import {bufferSize, screenPoint, worldPoint, wrapWorldX, nearestWorldX, motionPixels, settledPixels} from "../site/viewport.js";
+import {bufferSize, clampY, screenPoint, worldPoint, wrapWorldX, nearestWorldX, motionPixels, settledPixels} from "../site/viewport.js";
 import {contourRings, coastCell} from "../site/contours.js";
 import {sample, topics} from "../site/reference.js";
+import {readMapMode, openHistory, closeHistory, chooseColor, legendState} from "../site/map-mode.js";
 
 test("a dated continent layout is reproducible and keeps offshore vocabulary",()=>{
   const input=[{x:5,y:4,topic:"動物",srs_stage:"beginner"},{x:5,y:4,topic:"動物",srs_stage:"master"},
@@ -200,7 +201,7 @@ test("zoomed subtopics share label space with words and follow visible, level-ma
   assert.ok(wordPlates.every(w=>w.r<=topic.l || w.l>=topic.r || w.b<=topic.t || w.t>=topic.b));
 });
 
-test("the 2D camera wraps drags and horizontal scrolling at every zoom, preserves taps and resets with Fit world",t=>{
+test("the flat camera wraps drags and horizontal scrolling at every zoom, stops at the top and bottom border, preserves taps and resets with Fit world",t=>{
   const controls=new Map(["fit","zoom-in","zoom-out"].map(id=>[id,{}]));
   const browser={
     document:{getElementById:id=>controls.get(id)},window:{devicePixelRatio:1},
@@ -224,7 +225,8 @@ test("the 2D camera wraps drags and horizontal scrolling at every zoom, preserve
   assert.deepEqual(chart.frame,start);
   ocean.onpointermove({...down,clientX:100,clientY:110});
   ocean.onpointerup(down);
-  assert.deepEqual(chart.frame,{...start,left:start.left+60,top:start.top+40});
+  // The map is shorter than the portrait window at zoom 1, so it stays centered.
+  assert.deepEqual(chart.frame,{...start,left:start.left+60});
   let suppressed=false;
   const click={detail:1,preventDefault(){},stopPropagation(){suppressed=true;}};
   handlers.click(click);
@@ -232,11 +234,20 @@ test("the 2D camera wraps drags and horizontal scrolling at every zoom, preserve
   ocean.onpointerdown(down);ocean.onpointerup(down);suppressed=false;handlers.click(click);
   assert.equal(suppressed,false);
   for (const id of ["zoom-in","zoom-out"]) controls.get(id).onclick();
-  assert.deepEqual(chart.frame,{...start,left:start.left+60,top:start.top+40});
+  assert.deepEqual(chart.frame,{...start,left:start.left+60});
   chart.panBy(10000,-10000);
   const midpoint=()=>worldPoint({x:200,y:350},chart.frame);
   assert.ok(Math.abs(midpoint().x-4.9)<1e-10);
-  assert.equal(midpoint().y,9);
+  assert.equal(midpoint().y,4.5);
+  // Zoomed in, vertical panning stops with each map edge at the window edge.
+  chart.center({x:7,y:4.5},3.5);
+  chart.panBy(0,10000);
+  assert.equal(chart.frame.top,0);
+  chart.panBy(30,-10000);
+  assert.ok(Math.abs(chart.frame.top+chart.frame.h*3.5-700)<1e-9);
+  assert.ok(Math.abs(midpoint().x-(7-14*30/(400*3.5)))<1e-10);
+  chart.center({x:7,y:.2},3.5);
+  assert.equal(chart.frame.top,0);
   const wheel={target:label,deltaX:0,deltaY:0,deltaMode:0,preventDefault(){}};
   for (const zoom of [1,2,3.5]) {
     chart.center({x:.7,y:4},zoom);
@@ -244,11 +255,25 @@ test("the 2D camera wraps drags and horizontal scrolling at every zoom, preserve
     assert.ok(Math.abs(midpoint().x-13.3)<1e-10);
     handlers.wheel({...wheel,shiftKey:true,deltaY:2040*zoom});
     assert.ok(Math.abs(midpoint().x-.7)<1e-10);
-    assert.ok(Math.abs(midpoint().y-4)<1e-10);
+    assert.ok(Math.abs(midpoint().y-clampY(4,700,384,zoom))<1e-10);
     assert.equal(chart.zoom,zoom);
   }
   controls.get("fit").onclick();
   assert.deepEqual(chart.frame,start);
+});
+
+test("the flat map's vertical center is clamped to its border or centered when the map is shorter than the window",()=>{
+  // Overflow: 450 px map at zoom 2 in a 450 px window shows half the map.
+  assert.equal(clampY(0,450,450,2),2.25);
+  assert.equal(clampY(9,450,450,2),6.75);
+  assert.equal(clampY(5,450,450,2),5);
+  // Exactly filling or shorter than the window: centered.
+  assert.equal(clampY(1,450,450,1),4.5);
+  assert.equal(clampY(8,844,374,1),4.5);
+  // After zooming in further the same edge stays pinned, with a narrower range.
+  assert.equal(clampY(0,450,450,4),1.125);
+  // After the window grows taller the range shrinks back.
+  assert.equal(clampY(0,900,450,4),2.25);
 });
 
 test("words on each side of the seam project to adjacent screen positions and resolve to their original map cells",()=>{
@@ -328,4 +353,76 @@ test("a zoomed globe colors and picks both sides of a subcell shoreline, then re
   const hit=cellAt(edge);assert.ok(hit>=0);
   const back=point({x:4,y:4.5});assert.equal(back.visible,false);
   assert.equal(allocations,1);
+});
+
+test("the color map survives entering, rescoping and leaving History",()=>{
+  let state={themeMode:"jlpt",replay:null,date:"2024-12-21"};
+  state=openHistory(state,null,"2024-12-05");
+  assert.equal(state.themeMode,"jlpt");assert.equal(state.date,"2024-12-05");
+  assert.equal(state.replay.returnDate,"2024-12-21");
+  state=chooseColor(state,"proficiency");
+  assert.equal(state.themeMode,"proficiency");assert.equal(state.date,"2024-12-05");
+  assert.equal(state.replay.returnDate,"2024-12-21");
+  const island={name:"Rail"};
+  state=openHistory(state,island,"");
+  assert.equal(state.replay.scope,island);assert.equal(state.replay.returnDate,"2024-12-21");
+  state=closeHistory(state);
+  assert.deepEqual(state,{themeMode:"proficiency",replay:null,date:"2024-12-21"});
+  assert.equal(closeHistory(state),state);
+  assert.equal(chooseColor(state,"terrain").themeMode,null);
+  assert.equal(chooseColor(state,"history").themeMode,null);
+});
+
+test("URLs choose the color map and History independently",()=>{
+  assert.deepEqual(readMapMode("?mode=history"),{themeMode:null,history:true});
+  assert.deepEqual(readMapMode("?mode=history&color=jlpt"),{themeMode:"jlpt",history:true});
+  assert.deepEqual(readMapMode("?color=proficiency"),{themeMode:"proficiency",history:false});
+  assert.deepEqual(readMapMode("?color=terrain&mode=history"),{themeMode:null,history:true});
+  assert.deepEqual(readMapMode("?color=sepia"),{themeMode:null,history:false});
+  assert.deepEqual(readMapMode(""),{themeMode:null,history:false});
+});
+
+test("the legend stays one block and adds New land to a thematic key",()=>{
+  assert.deepEqual(legendState(null,false),{terrain:true,theme:false,history:false,newLandSwatch:false,hatched:false});
+  assert.deepEqual(legendState(null,true),{terrain:false,theme:false,history:true,newLandSwatch:false,hatched:false});
+  assert.deepEqual(legendState("jlpt",false),{terrain:false,theme:true,history:false,newLandSwatch:false,hatched:false});
+  assert.deepEqual(legendState("jlpt",true),{terrain:false,theme:true,history:false,newLandSwatch:true,hatched:false});
+  assert.deepEqual(legendState("proficiency",true),{terrain:false,theme:true,history:false,newLandSwatch:true,hatched:true});
+});
+
+test("the globe blends new land over the stage ramp and replaces JLPT and terrain colors",()=>{
+  const summit={x:7,y:4.5,srs_stage:"beginner",jlpt:"N5"},words=[summit,summit,summit];
+  const field=density(words,.3),mesh=globeMesh(field,1.8,1);
+  const newLand=Uint8Array.from(field,v=>Number(v>=1.8));
+  const centre=(material)=>{
+    let pixels;
+    const ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(p){pixels=p.data;}};
+    const canvas={width:200,height:200,getContext:()=>ctx};
+    drawGlobe(canvas,mesh,material,summit);
+    const j=4*(100*200+100);return [...pixels.slice(j,j+3)];
+  };
+  assert.equal(newLand[cell(summit)],1);
+  const stage=distributionMap(words,.3,false,"proficiency"),level=distributionMap(words,.3,false,"jlpt");
+  const plain=centre({theme:stage}),fresh=centre({theme:stage,newLand});
+  const amber=centre({newLand}),jlpt=centre({theme:level,newLand});
+  assert.deepEqual(jlpt,amber);
+  for (let c=0;c<3;c++) {
+    // Beginner blue stays visible: the blend lies between the stage and amber.
+    assert.ok(Math.min(plain[c],amber[c])-1<=fresh[c] && fresh[c]<=Math.max(plain[c],amber[c])+1);
+  }
+  assert.notDeepEqual(fresh,amber);assert.notDeepEqual(fresh,plain);
+  assert.ok(fresh[2]>amber[2]+20);
+});
+
+test("a themed map assembles the terrain field from its category kernels",()=>{
+  const words=[{x:3,y:4,srs_stage:"beginner",jlpt:"N5"},{x:3.2,y:4.1,srs_stage:"master",jlpt:"Unranked"},
+    {x:13.9,y:2,srs_stage:"",jlpt:"N1"},{x:.1,y:2,srs_stage:"expert",jlpt:"N3"}];
+  for (const spherical of [false,true]) {
+    const field=density(words,.2,undefined,spherical);
+    for (const mode of ["jlpt","proficiency"]) {
+      const map=distributionMap(words,.2,spherical,mode,true);
+      assert.equal(distributionMap(words,.2,spherical,mode).field,undefined);
+      assert.ok(map.field.every((v,i)=>Math.abs(v-field[i])<=1e-12*Math.max(1,field[i])));
+    }
+  }
 });

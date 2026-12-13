@@ -2,6 +2,7 @@
 // The key stays in memory unless the visitor opts in to Remember on the custom domain.
 // Only the keyless snapshot is saved, in IndexedDB.
 import {bunproBase, fetchVocabulary, paced, reader} from "./bunpro-fetch.js";
+import {t} from "./i18n.js";
 import {readSnapshot, catalogFromAtlas, catalogFromCompact, normalize, snapshotChanges} from "./bunpro-catalog.js";
 
 // Bunpro does not send CORS headers to this site (checked 2026-12-13), so a key works only
@@ -9,6 +10,8 @@ import {readSnapshot, catalogFromAtlas, catalogFromCompact, normalize, snapshotC
 export const bunproAllowsBrowsers = false;
 const customDomain = "language-islands.ericenjuicha.ng";
 const keyStorage = "kotoba-islands/bunpro-key";
+// Language folders such as /ja/ set data-root so shared files resolve from the site root.
+const fromRoot = name => new URL(name, new URL(document.documentElement.dataset.root || "./", location.href));
 const local = () => ["127.0.0.1", "localhost"].includes(location.hostname);
 export const keyBase = () => local() ? new URL("/bunpro/", location.origin).href : bunproAllowsBrowsers ? bunproBase : null;
 // A github.io origin is shared by every Pages site of the account, so never store a key there.
@@ -41,16 +44,16 @@ let catalog = null;
 export async function loadCatalog(atlas) {
   if (catalog) return catalog;
   try {
-    const [layout, neighbors] = await Promise.all(["./bunpro-catalog.json", "./bunpro-catalog-neighbors.json"].map(async url => {
-      const response = await fetch(url);
+    const [layout, neighbors] = await Promise.all(["bunpro-catalog.json", "bunpro-catalog-neighbors.json"].map(async url => {
+      const response = await fetch(fromRoot(url));
       if (!response.ok) throw Error();
       return response.json();
     }));
     catalog = catalogFromCompact(layout, neighbors);
   } catch {
     if (!atlas) {
-      const response = await fetch("./bunpro-atlas.json");
-      if (!response.ok) throw Error("The map layout could not be loaded.");
+      const response = await fetch(fromRoot("bunpro-atlas.json"));
+      if (!response.ok) throw Object.assign(Error(), {i18n:["myBunpro.error.layout", {}]});
       atlas = await response.json();
     }
     catalog = catalogFromAtlas(atlas);
@@ -62,9 +65,17 @@ export async function mapFrom(snapshot, atlas) {
 }
 export const summary = map => {
   const placed = map.words.length, waiting = map.awaiting.length;
-  return (placed + waiting).toLocaleString() + " words · " + placed.toLocaleString() + " placed · " +
-    waiting.toLocaleString() + " awaiting placement";
+  return t("myBunpro.summary", {n:placed + waiting, placed, waiting});
 };
+// A thrown error's message in the page language. Errors without a key keep their English text.
+const explain = error => error instanceof SyntaxError ? t("myBunpro.error.notJson") :
+  error?.i18n ? t(...error.i18n) : error?.message || t("myBunpro.error.generic");
+const stageKeys = {beginner:"stage.beginner", adept:"stage.adept", seasoned:"stage.seasoned", expert:"stage.expert", master:"stage.master"};
+function progressText(info) {
+  if (info?.step === "page") return t("myBunpro.progress.page", {stage:t(stageKeys[info.stage]), page:info.page, pages:info.pages});
+  if (info?.step === "verify") return t("myBunpro.progress.verify");
+  return t("myBunpro.progress.overview");
+}
 
 export function bindMyBunpro({$, atlas, onMap, onRemove}) {
   const form = $("bunpro-key-form"), field = $("bunpro-key"), progress = $("bunpro-progress");
@@ -87,10 +98,10 @@ export function bindMyBunpro({$, atlas, onMap, onRemove}) {
     const snapshot = readSnapshot(source);
     const before = await loadSnapshot();
     const map = await mapFrom(snapshot, atlas());
-    if (!map.words.length) throw Error("None of these words have a map position yet, so the last map was kept.");
+    if (!map.words.length) throw Object.assign(Error(), {i18n:["myBunpro.error.noneplaced", {}]});
     await saveSnapshot(snapshot);
     const changes = before ? snapshotChanges(before, snapshot) : null;
-    progress.textContent = summary(map) + (changes ? " · " + changes.added + " new, " + changes.changed + " changed, " + changes.removed + " removed" : "");
+    progress.textContent = changes ? t("myBunpro.changes", {summary:summary(map), added:changes.added, changed:changes.changed, removed:changes.removed}) : summary(map);
     actions(true);
     onMap(map, origin);
   }
@@ -98,19 +109,18 @@ export function bindMyBunpro({$, atlas, onMap, onRemove}) {
   form.onsubmit = async event => {
     event.preventDefault();
     const key = field.value.trim() || rememberedKey();
-    if (!key) { progress.textContent = "Paste your Bunpro API key first."; field.focus(); return; }
+    if (!key) { progress.textContent = t("myBunpro.needKey"); field.focus(); return; }
     field.value = "";
     if (rememberAllowed() && remember.checked) localStorage.setItem(keyStorage, key); else forgetKey();
     controller = new AbortController();
     build.disabled = true; cancel.hidden = false;
     try {
       const read = paced(reader(key, fetch, {base, signal: controller.signal}), {signal: controller.signal,
-        onWait: ms => { progress.textContent = "Bunpro asked us to slow down. Resuming in " + Math.round(ms / 1000) + " s."; }});
-      const source = await fetchVocabulary(read, {signal: controller.signal, onProgress: text => { progress.textContent = text + "…"; }});
+        onWait: ms => { progress.textContent = t("myBunpro.slowDown", {seconds:Math.round(ms / 1000)}); }});
+      const source = await fetchVocabulary(read, {signal: controller.signal, onProgress: (text, info) => { progress.textContent = progressText(info); }});
       await accept(source, "key");
     } catch (error) {
-      progress.textContent = controller.signal.aborted ? "Cancelled. Your last map is unchanged." :
-        error.message + " Your last map is unchanged.";
+      progress.textContent = controller.signal.aborted ? t("myBunpro.cancelled") : t("myBunpro.failed", {reason:explain(error)});
     } finally {
       controller = null; build.disabled = false; cancel.hidden = true;
     }
@@ -119,9 +129,9 @@ export function bindMyBunpro({$, atlas, onMap, onRemove}) {
 
   async function readFile(file) {
     if (!file) return;
-    progress.textContent = "Reading " + file.name + "…";
+    progress.textContent = t("myBunpro.reading", {name:file.name});
     try { await accept(JSON.parse(await file.text()), "file"); }
-    catch (error) { progress.textContent = (error instanceof SyntaxError ? "That file is not JSON." : error.message) + " Your last map is unchanged."; }
+    catch (error) { progress.textContent = t("myBunpro.failed", {reason:explain(error)}); }
   }
   $("bunpro-file").onchange = () => { readFile($("bunpro-file").files[0]); $("bunpro-file").value = ""; };
   const zone = $("bunpro-drop");
@@ -131,14 +141,14 @@ export function bindMyBunpro({$, atlas, onMap, onRemove}) {
 
   $("bunpro-refresh").onclick = () => {
     if (base && rememberedKey()) { form.requestSubmit(); return; }
-    progress.textContent = base ? "Paste your key again to refresh." : "Run the exporter again and drop the new file to refresh.";
+    progress.textContent = base ? t("myBunpro.refreshKey") : t("myBunpro.refreshFile");
     (base ? field : $("bunpro-file")).focus();
   };
-  $("bunpro-forget").onclick = () => { forgetKey(); actions(true); progress.textContent = "Key forgotten on this device. Your map is still saved."; };
+  $("bunpro-forget").onclick = () => { forgetKey(); actions(true); progress.textContent = t("myBunpro.forgotten"); };
   $("bunpro-remove").onclick = async () => {
     await deleteSnapshot();
     forgetKey(); actions(false);
-    progress.textContent = "Your Bunpro map was removed from this device.";
+    progress.textContent = t("myBunpro.removed");
     onRemove();
   };
   return {ready(saved, text = "") { actions(saved); progress.textContent = text; }};

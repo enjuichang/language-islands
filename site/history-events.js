@@ -2,6 +2,7 @@ import {atDate} from "./collection.js";
 import {continentalWords} from "./continents.js";
 import {density, islands, coastChanges, width} from "./terrain.js";
 
+// Milestones are message keys with parameters, so the page can show them in any language.
 export function studyHistory(words,dates) {
   const counts=new Map();
   for (const word of atDate(words,dates.at(-1))) {
@@ -13,17 +14,17 @@ export function studyHistory(words,dates) {
     const count=counts.get(date)??0,prior=total,milestones=[];
     total+=count;
     if (date && count) {
-      if (first) {milestones.push("First dated study");first=false;}
+      if (first) {milestones.push({key:"milestone.firstStudy"});first=false;}
       const thresholds=[10,25,50,100,250];
       for (let n=Math.max(500,500*Math.ceil((prior+1)/500));n<=total;n+=500) thresholds.push(n);
       for (const n of thresholds) {
-        if (prior<n && n<=total) milestones.push(n.toLocaleString("en")+" words reached");
+        if (prior<n && n<=total) milestones.push({key:"milestone.words",n});
       }
     }
     return {date,added:date?count:0,total,milestones};
   });
   const busiest=stops.reduce((best,s)=>s.added>best.added?s:best,stops[0]);
-  if (busiest.added>1) busiest.milestones.push("Busiest study day");
+  if (busiest.added>1) busiest.milestones.push({key:"milestone.busiest"});
   return stops;
 }
 
@@ -37,10 +38,10 @@ export function firstCoastMilestones({words,dates,worldDates,bandwidth,waterline
     const layout=continental && !footprint?continentalWords(words,atDate(words,date)):words;
     const changes=coastChanges(landAt(layout,date),landAt(layout,prior),footprint);
     if (!foundEmergence && changes.emerged) {
-      events.push({date,label:"First island emergence"});foundEmergence=true;
+      events.push({date,milestone:{key:"milestone.firstEmergence"}});foundEmergence=true;
     }
     if (!foundJoin && changes.joins.length) {
-      events.push({date,label:"First island join"});foundJoin=true;
+      events.push({date,milestone:{key:"milestone.firstJoin"}});foundJoin=true;
     }
     if (foundEmergence && foundJoin) break;
   }

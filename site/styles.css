@@ -141,7 +141,7 @@ body:has(#atlas:not([hidden])){height:100vh;height:100dvh;display:flex;flex-dire
 main{width:100%;margin:0}
 main:has(#atlas:not([hidden])){min-height:0;flex:1;display:flex;flex-direction:column}
 #atlas{min-height:0;flex:1;position:relative}
-.ocean{position:absolute;inset:0;min-height:0;aspect-ratio:auto;background:#c6ded4;cursor:grab}
+.ocean{position:absolute;inset:0;min-height:0;aspect-ratio:auto;background:var(--paper);cursor:grab}
 .ocean:after{display:none}
 .ocean.relief-map{background:radial-gradient(ellipse at 49% 48%,#24444d 0%,#132d38 42%,#0a1c28 79%,#081822 100%)}
 .ocean:active{cursor:grabbing}
@@ -262,6 +262,10 @@ main:has(#atlas:not([hidden])){min-height:0;flex:1;display:flex;flex-direction:c
 #history-change{font:.8rem/1.35 var(--sans);margin-top:2px}
 @media(forced-colors:active){.history-stop:before,.activity-key:before,.milestone-key:before,.history-tick,#history-cursor{forced-color-adjust:none;background:CanvasText!important}.history-stop.milestone:before{outline-color:Highlight}}
 #history-key:before{content:"";display:inline-block;width:.8rem;height:.55rem;margin-right:.4rem;background:#efa853;border:1px solid #895125}
+.swatch.new-land:before{border-color:#895125}
+.swatch.new-land.hatched:before{background:repeating-linear-gradient(135deg,#efa853 0 1.5px,transparent 1.5px 3.5px),#f0cc83;border:1.5px solid #efa853}
+#history-stage-note{display:block;margin-top:4px;font:.72rem/1.3 var(--sans);color:#5b4a3c}
+#history-stage-note[hidden]{display:none}
 .replay-island{margin-top:.7rem;font-size:.86rem}
 .ocean .continent-place,.bunpro-map .continent-place{padding:4px 9px;background:#fbf7e8e8;border:1px solid #8c9e8c;border-radius:4px;box-shadow:0 2px 5px #284e4026}
 .ocean .continent-place strong{font:600 1.02rem var(--serif);letter-spacing:.12em}
@@ -299,3 +303,21 @@ main:has(#atlas:not([hidden])){min-height:0;flex:1;display:flex;flex-direction:c
 .my-bunpro .drop input{display:block;margin:.5rem auto 0;font-size:.8rem}
 #bunpro-progress:empty{display:none}
 .my-bunpro #bunpro-progress{margin-top:.6rem}
+/* Language switcher */
+.mast-inner .brand{margin-right:auto}
+.brand small:empty{display:none}
+.language-switch select{border:1px solid var(--rule);border-radius:5px;background:transparent;font-size:.85rem;padding:.3rem .4rem;color:var(--muted)}
+@media(max-width:680px){.language-switch select{font-size:.74rem;padding:.2rem .15rem;max-width:5.6rem}}
+/* CJK typography. Each language-tagged element resolves the stacks for its own language,
+   so Japanese headwords keep Japanese glyph forms on Chinese pages and the reverse. */
+[lang|=ja]{--serif:Georgia,"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;--sans:"Avenir Next",Avenir,-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif;word-break:auto-phrase}
+[lang|=zh]{--serif:Georgia,"Noto Serif TC","Songti TC","PMingLiU",serif;--sans:"Avenir Next",Avenir,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+[lang|=en]{--serif:Georgia,serif;--sans:"Avenir Next",Avenir,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+:where([lang]:not(html)){font-family:var(--sans)}
+.brand [lang],.kana [lang]{font-family:var(--serif)}
+/* CJK has no true italic, and tight tracking makes characters collide. */
+:is(h1,h2,h3,.brand,.instrument-title h2):is(:lang(ja),:lang(zh)){letter-spacing:normal}
+.ocean :is(.place,.continent-place) small:is(:lang(ja),:lang(zh)){font-style:normal}
+#history-player #history-milestones:lang(ja){width:116px}
+@media(max-width:440px){.mast-inner .language-switch{display:none}}
+.my-bunpro ol{margin:.5rem 0 0;padding-left:1.3rem;display:grid;gap:.25rem}

@@ -1,16 +1,20 @@
 import {density} from "./terrain.js";
 import {levels} from "./reference.js";
+import {t, formatFixed} from "./i18n.js";
 
+// Names match Bunpro's stage ids. Labels are translated for display.
 export const stages=[
-  {name:"Beginner",color:"#366ab0"},{name:"Adept",color:"#74b9d1"},{name:"Seasoned",color:"#f0cc83"},
-  {name:"Expert",color:"#df874e"},{name:"Master",color:"#bd483a"},
-];
+  {name:"Beginner",key:"stage.beginner",color:"#366ab0"},{name:"Adept",key:"stage.adept",color:"#74b9d1"},
+  {name:"Seasoned",key:"stage.seasoned",color:"#f0cc83"},{name:"Expert",key:"stage.expert",color:"#df874e"},
+  {name:"Master",key:"stage.master",color:"#bd483a"},
+].map(stage=>({...stage,label:()=>t(stage.key)}));
 const ranks=new Map(stages.map((stage,i)=>[stage.name.toLowerCase(),i]));
 export const rankOf=word=>ranks.get(word.srs_stage)??-1;
 const purple=["#e5d9ef","#c8abdc","#a17fbd","#79529b","#4f2e70"];
-export const difficulty=levels.slice(0,5).map((name,i)=>({name,color:purple[i]}));
+export const difficulty=levels.slice(0,5).map((name,i)=>({name,label:()=>name,color:purple[i]}));
 export const unknownColor="#a4aaa5";
 export const mixedColor="#eed5e9", mixedStripe="#915487";
+export const newLandColor="#efa853";
 export const categories=mode=>mode==="proficiency"?stages:difficulty;
 const categoryOf=(word,mode)=>mode==="proficiency"?rankOf(word):difficulty.findIndex(level=>level.name===word.jlpt);
 export const markerColor=(word,mode)=>categories(mode)[categoryOf(word,mode)]?.color??unknownColor;
@@ -21,14 +25,22 @@ export const stripeRGB=rgb(mixedStripe);
 
 // Each known word contributes its terrain kernel to exactly one category.
 // The grids include water so changing the waterline only changes the clip.
-export function distributionMap(words,bandwidth,spherical,mode) {
-  const groups=categories(mode).map(()=>[]);
+// With withField, the terrain field is assembled from the same kernels, so a
+// themed history step costs about as much as a plain one.
+export function distributionMap(words,bandwidth,spherical,mode,withField=false) {
+  const groups=categories(mode).map(()=>[]),other=[];
   for (const word of words) {
     const rank=categoryOf(word,mode);
     if (rank>=0) groups[rank].push(word);
+    else other.push(word);
   }
   const weights=groups.map(group=>density(group,bandwidth,undefined,spherical));
   const n=weights[0].length;
+  let field;
+  if (withField) {
+    field=density(other,bandwidth,undefined,spherical);
+    for (const grid of weights) for (let i=0;i<n;i++) field[i]+=grid[i];
+  }
   const value=new Float64Array(n).fill(-1), tint=new Uint8ClampedArray(4*n);
   for (let i=0;i<n;i++) {
     let total=0,sum=0,winner=0;
@@ -54,14 +66,14 @@ export function distributionMap(words,bandwidth,spherical,mode) {
     }
     tint[4*i+3]=255;
   }
-  return {mode,weights,value,tint};
+  return {mode,weights,value,tint,field};
 }
 
 export function localDistribution(map,i) {
   const value=map.value[i],labels=categories(map.mode);
-  if (value<0) return {label:map.mode==="proficiency"?"No stage data":"Unranked",shares:[]};
+  if (value<0) return {label:map.mode==="proficiency"?t("stage.none"):t("level.unranked"),shares:[]};
   const total=map.weights.reduce((sum,grid)=>sum+grid[i],0);
-  const shares=labels.map(({name},k)=>({name,share:map.weights[k][i]/total}));
-  const label=map.mode==="proficiency"?"Local mean stage "+value.toFixed(1)+"/4":value===5?"Mixed":"Local JLPT level "+labels[value].name;
+  const shares=labels.map(({label},k)=>({name:label(),share:map.weights[k][i]/total}));
+  const label=map.mode==="proficiency"?t("notes.meanStage",{value:formatFixed(value,1)}):value===5?t("level.mixed"):t("notes.localLevel",{level:labels[value].name});
   return {label,shares};
 }

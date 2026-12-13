@@ -1,7 +1,7 @@
 // Places a visitor's Bunpro words with a precomputed layout, so no ML runs in the browser.
 // The catalog is either the compact whole-vocabulary layout (bunpro-catalog.json plus
 // bunpro-catalog-neighbors.json) or, until that exists, Eric's published atlas.
-import {stages} from "./bunpro-fetch.js";
+import {stages, failure} from "./bunpro-fetch.js";
 import {meaningNeighbors, surfaceDistance} from "./continents.js";
 
 export const snapshotFormat = "kotoba-islands/bunpro-snapshot";
@@ -14,7 +14,7 @@ const text = value => typeof value === "string" ? value.trim() : "";
 export function readSnapshot(source) {
   if (!source || typeof source !== "object" || !Array.isArray(source.words) ||
       (source.format !== undefined && source.format !== snapshotFormat) || source.version !== 1) {
-    throw Error("This is not a Kotoba Islands Bunpro export.");
+    throw failure("This is not a Kotoba Islands Bunpro export.", "myBunpro.error.notExport");
   }
   const words = [], seen = new Set();
   let skipped = 0;
@@ -22,9 +22,9 @@ export function readSnapshot(source) {
     if (raw?.kind !== undefined && raw.kind !== "vocabulary") {skipped++; continue;}
     const id = String(raw?.source_item_id ?? "");
     if (!/^\d+$/.test(id) || !text(raw.word) || !stages.includes(raw.srs_stage)) {
-      throw Error("The export has a word without an ID, headword or Bunpro stage.");
+      throw failure("The export has a word without an ID, headword or Bunpro stage.", "myBunpro.error.incomplete");
     }
-    if (seen.has(id)) throw Error("The export lists vocabulary ID " + id + " twice. Export a fresh copy.");
+    if (seen.has(id)) throw failure("The export lists vocabulary ID " + id + " twice. Export a fresh copy.", "myBunpro.error.duplicate", {id});
     seen.add(id);
     const word = {source_item_id:id, word:text(raw.word), reading:text(raw.reading), en:text(raw.en),
       jlpt:/^N[1-5]$/.test(raw.jlpt) ? raw.jlpt : "Unranked", srs_stage:raw.srs_stage,

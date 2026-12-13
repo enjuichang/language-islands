@@ -3,11 +3,14 @@
 export const bunproBase = "https://api.bunpro.jp/api/frontend/user_stats/";
 export const stages = ["beginner","adept","seasoned","expert","master"];
 export const pacing = 1100;
+// Errors keep an English message for the scripts, and carry a message key for the site.
+export const failure = (message, key, params = {}) => Object.assign(Error(message), {i18n:[key, params]});
 
 export class BunproRateLimit extends Error {
   constructor(retryAfter) {
     super("Bunpro rate-limited the check. Retry after the indicated waiting period: " + (retryAfter || "unspecified"));
     this.retryAfter = retryAfter;
+    this.i18n = ["myBunpro.error.rateLimited", {}];
   }
 }
 
@@ -24,10 +27,10 @@ export function reader(token, request = fetch, {settingsToken = true, base = bun
     });
     if (!response.ok) {
       if (response.status === 429) throw new BunproRateLimit(response.headers.get("retry-after"));
-      throw Error("Bunpro returned HTTP " + response.status + ". Check the access method and permissions.");
+      throw failure("Bunpro returned HTTP " + response.status + ". Check the access method and permissions.", "myBunpro.error.http", {status:String(response.status)});
     }
     try { return await response.json(); }
-    catch { throw Error("Bunpro returned an unreadable response."); }
+    catch { throw failure("Bunpro returned an unreadable response.", "myBunpro.error.unreadable"); }
   };
 }
 
@@ -94,7 +97,7 @@ export function vocabularyRow(review, item, stage) {
 const stageName = stage => stage[0].toUpperCase() + stage.slice(1);
 export async function fetchVocabulary(read, {onProgress, signal} = {}) {
   const check = () => { if (signal?.aborted) throw signal.reason ?? Error("Cancelled."); };
-  onProgress?.("Reading the stage overview");
+  onProgress?.("Reading the stage overview", {step:"overview"});
   const counts = (await read("srs_level_overview"))?.vocab;
   const words = new Map();
   for (const stage of stages) {
@@ -103,7 +106,7 @@ export async function fetchVocabulary(read, {onProgress, signal} = {}) {
     let collected = 0, pages = count ? 1 : 0;
     for (let page = 1; page <= pages; page++) {
       check();
-      onProgress?.("Reading " + stageName(stage) + " · page " + page + " of " + pages);
+      onProgress?.("Reading " + stageName(stage) + " · page " + page + " of " + pages, {step:"page", stage, page, pages});
       const result = await read("srs_level_details?level="+stage+"&reviewable_type=Vocab&page="+page);
       const metadata = result?.pagy;
       if (metadata?.page !== page || metadata.count !== count || !Number.isSafeInteger(metadata.pages) ||
@@ -123,7 +126,7 @@ export async function fetchVocabulary(read, {onProgress, signal} = {}) {
     if (collected!==count) throw Error("Incomplete Bunpro vocabulary stage "+stage+".");
   }
   check();
-  onProgress?.("Checking that nothing changed during the read");
+  onProgress?.("Checking that nothing changed during the read", {step:"verify"});
   const finalCounts = (await read("srs_level_overview"))?.vocab;
   if (stages.some(s=>counts[s]!==finalCounts?.[s])) throw Error("The vocabulary overview changed during the import. Retry the snapshot.");
   return {version:1,stageCounts:Object.fromEntries(stages.map(s=>[s,counts[s]])),words:[...words.values()].sort((a,b)=>Number(a.source_item_id)-Number(b.source_item_id))};
