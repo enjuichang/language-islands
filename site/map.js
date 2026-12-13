@@ -197,38 +197,55 @@ export function position(node,x,y) {
 export function camera(ocean, plane, onViewChange = ()=>{}) {
   let maximum=3.5,orbit=null;
   let zoom=1, left=0, top=0, drag=null, dragged=false;
+  let centerX=7,centerY=4.5;
   let w=0,h=0;
-  const clampOffset=(offset,space,size)=>size<space ? (space-size)/2 : Math.max(space-size,Math.min(0,offset));
   function measure() {
     w=ocean.clientWidth;h=Math.min(ocean.clientHeight,w*.96);
   }
   function apply() {
     if (!ocean.clientWidth || !ocean.clientHeight) return;
     measure();
-    left=orbit?(ocean.clientWidth-w*zoom)/2:clampOffset(left,ocean.clientWidth,w*zoom);
-    top=orbit?(ocean.clientHeight-h*zoom)/2:clampOffset(top,ocean.clientHeight,h*zoom);
-    ocean.style.touchAction=orbit || zoom>1?"none":"pan-y";
+    left=ocean.clientWidth/2-w*zoom*(orbit ? 0.5 : centerX/14);
+    top=ocean.clientHeight/2-h*zoom*(orbit ? 0.5 : centerY/9);
     document.getElementById("zoom-out").disabled=zoom===1;
     document.getElementById("zoom-in").disabled=zoom===maximum;
     onViewChange(zoom);
   }
-  function scaleBy(factor,x=ocean.clientWidth/2,y=ocean.clientHeight/2) {
-    const next=Math.max(1,Math.min(maximum,zoom*factor)), change=next/zoom;
-    left=x-(x-left)*change; top=y-(y-top)*change; zoom=next; apply();
+  function center(point,atZoom=maximum>4?4:1.65) {
+    zoom=atZoom;
+    centerX=Math.max(0,Math.min(14,point.x));
+    centerY=Math.max(0,Math.min(9,point.y));
+    apply();
   }
-  function reset() { zoom=1;left=top=0;apply(); }
+  // Bound the center to the chart, so even a word on its edge can be centered at 1×.
+  function panBy(dx,dy) {
+    if (!orbit && w && h) center({x:centerX-14*dx/(w*zoom),y:centerY-9*dy/(h*zoom)},zoom);
+  }
+  function scaleBy(factor,x=ocean.clientWidth/2,y=ocean.clientHeight/2) {
+    const next=Math.max(1,Math.min(maximum,zoom*factor));
+    if (next===zoom || !w || !h) return;
+    if (orbit) {zoom=next;apply();return;}
+    const offset=1/zoom-1/next;
+    center({x:centerX+14*(x-ocean.clientWidth/2)*offset/w,
+      y:centerY+9*(y-ocean.clientHeight/2)*offset/h},next);
+  }
+  function reset() { center({x:7,y:4.5},1); }
   document.getElementById("zoom-in").onclick=()=>scaleBy(1.4);
   document.getElementById("zoom-out").onclick=()=>scaleBy(1/1.4);
   document.getElementById("fit").onclick=reset;
   ocean.addEventListener("wheel",event=>{
     if (event.target.closest(".map-furniture,#empty-map")) return;
     event.preventDefault();const frame=ocean.getBoundingClientRect();
-    scaleBy(event.deltaY<0?1.12:1/1.12,event.clientX-frame.left,event.clientY-frame.top);
+    if (!orbit && !event.ctrlKey && (event.shiftKey || Math.abs(event.deltaX)>Math.abs(event.deltaY))) {
+      const unit=event.deltaMode===1?16:event.deltaMode===2?ocean.clientWidth:1;
+      panBy(-(event.deltaX || event.deltaY)*unit,event.shiftKey?0:-event.deltaY*unit);
+    } else if (event.deltaY) scaleBy(event.deltaY<0?1.12:1/1.12,event.clientX-frame.left,event.clientY-frame.top);
   },{passive:false});
   ocean.onpointerdown=event=>{
+    if (!event.isPrimary || event.button!==0) return;
     dragged=false;
-    if ((!orbit && zoom===1) || event.target.closest("button,.map-furniture,#empty-map")) return;
-    drag={x:event.clientX,y:event.clientY,left,top,id:event.pointerId};
+    if (event.target.closest(".map-furniture,#empty-map")) return;
+    drag={x:event.clientX,y:event.clientY,id:event.pointerId};
   };
   ocean.onpointermove=event=>{
     if (!drag || event.pointerId!==drag.id) return;
@@ -236,14 +253,18 @@ export function camera(ocean, plane, onViewChange = ()=>{}) {
     if (!dragged && Math.abs(dx)+Math.abs(dy)<=4) return;
     dragged=true;
     if (!ocean.hasPointerCapture(event.pointerId)) ocean.setPointerCapture(event.pointerId);
+    drag.x=event.clientX;drag.y=event.clientY;
     if (orbit) {
       const radius=.43*Math.min(w,h)*zoom;
       orbit(dx/radius,dy/radius);
-      drag.x=event.clientX;drag.y=event.clientY;
-    } else {left=drag.left+dx;top=drag.top+dy;apply();}
+    } else panBy(dx,dy);
   };
-  ocean.onpointerup=ocean.onpointercancel=()=>{drag=null};
+  ocean.onpointerup=ocean.onpointercancel=event=>{if (drag?.id===event.pointerId) drag=null;};
+  ocean.onlostpointercapture=event=>{if (event.target===ocean && drag?.id===event.pointerId) drag=null;};
   ocean.onpointerleave=()=>{if (!dragged) drag=null;};
+  ocean.addEventListener("click",event=>{
+    if (dragged && event.detail) {event.preventDefault();event.stopPropagation();}
+  },true);
   new ResizeObserver(apply).observe(ocean);
   function watchDpr() {
     const media=matchMedia("(resolution: "+window.devicePixelRatio+"dppx)");
@@ -255,9 +276,6 @@ export function camera(ocean, plane, onViewChange = ()=>{}) {
     plane.style.transform = 'translate('+left+'px,'+top+'px) scale('+zoom+')';
     plane.style.setProperty("--inverse",1/zoom);
   }
-  return {reset, present, setMaximum(value){maximum=value;}, setOrbit(handler){orbit=handler;apply();}, get zoom(){return zoom;},
-    get frame(){return {w,h,left,top,zoom};}, wasDragged:()=>dragged, center(point, atZoom=maximum>4?4:1.65) {
-    measure();
-    zoom=atZoom;left=ocean.clientWidth/2-w*zoom*point.x/14;top=ocean.clientHeight/2-h*zoom*point.y/9;apply();
-  }};
+  return {reset,center,panBy,present,setMaximum(value){maximum=value;},setOrbit(handler){orbit=handler;apply();},
+    get zoom(){return zoom;},get frame(){return {w,h,left,top,zoom};}};
 }

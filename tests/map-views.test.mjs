@@ -4,6 +4,7 @@ import {cell, density, islands, coastChanges, reachesFootprint, width, height, s
 import {distributionMap,localDistribution} from "../site/proficiency.js";
 import {continentalWords,continents,meaningNeighbors,surfaceCenter,surfaceDistance} from "../site/continents.js";
 import {globeMesh, drawGlobe} from "../site/relief.js";
+import {camera} from "../site/map.js";
 import {groupSubtopics, subtopicLabels, subtopicZoom, wordLabels} from "../site/bunpro-map.js";
 import {atDate} from "../site/collection.js";
 import {bufferSize, screenPoint, worldPoint, motionPixels, settledPixels} from "../site/viewport.js";
@@ -197,6 +198,44 @@ test("zoomed subtopics share label space with words and follow visible, level-ma
   assert.ok(wordPlates.length>0);
   const [topic]=labels;
   assert.ok(wordPlates.every(w=>w.r<=topic.l || w.l>=topic.r || w.b<=topic.t || w.t>=topic.b));
+});
+
+test("the 2D camera pans from labels at 1×, keeps taps and centers Fit world on a tall display",t=>{
+  const controls=new Map(["fit","zoom-in","zoom-out"].map(id=>[id,{}]));
+  const browser={
+    document:{getElementById:id=>controls.get(id)},window:{devicePixelRatio:1},
+    ResizeObserver:class {observe(){}},matchMedia:()=>({addEventListener(){}}),
+  };
+  for (const [key,value] of Object.entries(browser)) {
+    const original=Object.getOwnPropertyDescriptor(globalThis,key);
+    Object.defineProperty(globalThis,key,{configurable:true,value});
+    t.after(()=>{if (original) Object.defineProperty(globalThis,key,original);else delete globalThis[key];});
+  }
+  const handlers={},ocean={clientWidth:400,clientHeight:700,
+    addEventListener(name,callback){handlers[name]=callback;},hasPointerCapture:()=>false,setPointerCapture(){}};
+  const chart=camera(ocean,{});chart.reset();
+  const start=chart.frame;
+  assert.equal(start.top,(700-start.h)/2);
+  const label={closest:selector=>selector.includes("button")?label:null};
+  const down={target:label,isPrimary:true,button:0,pointerId:1,clientX:40,clientY:70};
+  ocean.onpointerdown(down);
+  ocean.onpointermove({...down,clientX:42});
+  assert.deepEqual(chart.frame,start);
+  ocean.onpointermove({...down,clientX:100,clientY:110});
+  ocean.onpointerup(down);
+  assert.deepEqual(chart.frame,{...start,left:start.left+60,top:start.top+40});
+  let suppressed=false;
+  const click={detail:1,preventDefault(){},stopPropagation(){suppressed=true;}};
+  handlers.click(click);
+  assert.equal(suppressed,true);
+  ocean.onpointerdown(down);ocean.onpointerup(down);suppressed=false;handlers.click(click);
+  assert.equal(suppressed,false);
+  for (const id of ["zoom-in","zoom-out"]) controls.get(id).onclick();
+  assert.deepEqual(chart.frame,{...start,left:start.left+60,top:start.top+40});
+  chart.panBy(10000,-10000);
+  assert.deepEqual(worldPoint({x:200,y:350},chart.frame),{x:0,y:9});
+  controls.get("fit").onclick();
+  assert.deepEqual(chart.frame,start);
 });
 
 test("viewport transforms round trip through pan, zoom and resize within a fixed pixel budget",()=>{

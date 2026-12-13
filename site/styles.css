@@ -39,7 +39,7 @@ h1{font-size:clamp(2.6rem,4.1vw,4.25rem);line-height:1.06;letter-spacing:-.055em
 .strip h2{font:650 .92rem var(--sans);display:flex;align-items:center;gap:.55rem}
 .chart-icon,.index-icon{font-size:1.3rem;color:#466556}
 .strip>span,.map-caption,.instrument-title>span,#date-info,.water-foot,.result-count{font: .78rem/1.4 var(--mono);color:#4a6051}
-.ocean{position:relative;overflow:clip;isolation:isolate;touch-action:pan-y;background:#c3ddcf;aspect-ratio:1.95;min-height:210px;flex:1}
+.ocean{position:relative;overflow:clip;isolation:isolate;touch-action:none;background:#c3ddcf;aspect-ratio:1.95;min-height:210px;flex:1}
 #plane{position:absolute;inset:0;transform-origin:0 0}
 #terrain,#marks{position:absolute;inset:0;width:100%;height:100%}
 #terrain{pointer-events:none}
@@ -141,10 +141,11 @@ body:has(#atlas:not([hidden])){height:100vh;height:100dvh;display:flex;flex-dire
 main{width:100%;margin:0}
 main:has(#atlas:not([hidden])){min-height:0;flex:1;display:flex;flex-direction:column}
 #atlas{min-height:0;flex:1;position:relative}
-.ocean{position:absolute;inset:0;min-height:0;aspect-ratio:auto;background:#c6ded4}
+.ocean{position:absolute;inset:0;min-height:0;aspect-ratio:auto;background:#c6ded4;cursor:grab}
 .ocean:after{display:none}
-.ocean.relief-map{background:radial-gradient(ellipse at 49% 48%,#24444d 0%,#132d38 42%,#0a1c28 79%,#081822 100%);cursor:grab}
-.ocean.relief-map:active{cursor:grabbing}
+.ocean.relief-map{background:radial-gradient(ellipse at 49% 48%,#24444d 0%,#132d38 42%,#0a1c28 79%,#081822 100%)}
+.ocean:active{cursor:grabbing}
+.map-furniture{cursor:auto}
 .relief-map .compass{color:#d0e5df}
 .relief-map .compass i{background:linear-gradient(90deg,#8cb9b8 50%,#e3eee3 50%)}
 #relief{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(0 0 2px #8ab7bebb) drop-shadow(0 8px 20px #04141d66);pointer-events:none}

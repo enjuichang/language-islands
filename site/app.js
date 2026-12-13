@@ -272,7 +272,8 @@ function changeProjection(useRelief) {
     else if (!selectedIsland && selected) anchor=selected;
   }
   tilted=useRelief;
-  if (tilted && zoom>1 && anchor) {faceWorldPoint(anchor);globeOriented=true;}
+  const panned=Math.abs(center.x-7)>.00001 || Math.abs(center.y-4.5)>.00001;
+  if (tilted && anchor && (zoom>1 || panned)) {faceWorldPoint(anchor);globeOriented=true;}
   chart.setOrbit(tilted?rotateGlobe:null);
   if (zoom>1 && anchor) chart.center(tilted?{x:7,y:4.5}:anchor,zoom);
   renderProjection();
@@ -419,7 +420,7 @@ function renderZoomLabels() {
   }
 }
 $("marks").addEventListener("click",event=>{
-  if (event.target!==$("marks") || chart.wasDragged()) return;
+  if (event.target!==$("marks")) return;
   if (!shownFrame) return;
   const rect=$("ocean").getBoundingClientRect();
   const screen={x:event.clientX-rect.left,y:event.clientY-rect.top};
@@ -771,10 +772,13 @@ $("relief-view").onclick=()=>changeProjection(true);
 $("turn-left").onclick=()=>rotateGlobe(Math.PI/6,0);
 $("turn-right").onclick=()=>rotateGlobe(-Math.PI/6,0);
 $("ocean").addEventListener("keydown",event=>{
-  if (!tilted || event.target!==$("ocean")) return;
+  if (event.target!==$("ocean")) return;
   const turns={ArrowLeft:[1,0],ArrowRight:[-1,0],ArrowUp:[0,1],ArrowDown:[0,-1]};
   const turn=turns[event.key];
-  if (turn) {event.preventDefault();rotateGlobe(turn[0]*Math.PI/8,turn[1]*Math.PI/8);}
+  if (!turn) return;
+  event.preventDefault();
+  if (tilted) rotateGlobe(turn[0]*Math.PI/8,turn[1]*Math.PI/8);
+  else chart.panBy(turn[0]*80,turn[1]*80);
 });
 $("color-mode").onchange=()=>{
   if ($("color-mode").value==="history") {enterHistory();return;}
@@ -810,7 +814,8 @@ $("guide").onclick=()=>{
   for (const p of [
     "Each studied word adds a hill at its meaning. Nearby words raise the same ground. A land bridge appears when the ground between two hills reaches the waterline.",
     "Step through the sample timeline to see 駅そば connect Rail and Meals. Raise the waterline to 2.30 to see them separate again. Select a marker for its meanings or a place name for all words on that island.",
-    "Zoom in once to see named subtopics such as Food or Family. Select a subtopic to explore its studied words, or keep zooming for more Japanese headwords. On the globe, drag to turn it or focus the map and use the arrow keys.",
+    "Drag the 2D chart to pan, even at the starting zoom. Focus the map to pan with the arrow keys. Fit world brings the whole chart back into view. The same gestures turn the globe.",
+    "Zoom in once to see named subtopics such as Food or Family. Select a subtopic to explore its studied words, or keep zooming for more Japanese headwords.",
     "History replays recorded study dates. Amber land has just risen above the waterline. Select Replay this island in its field notes to follow the same coastline through time.",
     "Semantic continents group Bunpro words by their English definitions. Related groups pull closer across the globe. Select a word for its eight closest meanings and their cosine distances, including matches on other continents. Map distances approximate those relationships.",
     "Choose Orthographic islands in Settings to group words by written kanji and kana sequences. Select an island to see its shared spelling and examples.",
