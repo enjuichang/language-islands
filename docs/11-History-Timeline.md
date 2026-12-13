@@ -1,6 +1,6 @@
 # 11 · History timeline
 
-Turn on **History** beside the 2D and Globe buttons to open the calendar across the bottom of the atlas, or open the atlas with `?mode=history` to start on the latest study date. History is a layer over the chosen color map: Terrain, Proficiency or JLPT difficulty. Add `&color=proficiency` or `&color=jlpt` to open it over a thematic map. Hover over a date to see the 2D map or globe as it stood that day. The coral line follows the selected date. Moving onto the map keeps the snapshot open for inspection.
+Turn on **History** beside the Flat and Globe buttons to open the calendar across the bottom of the atlas, or open the atlas with `?mode=history` to start on the latest study date. History is a layer over the chosen color map: Terrain, Proficiency or JLPT difficulty. Add `&color=proficiency` or `&color=jlpt` to open it over a thematic map. Hover over a date to see the flat map or globe as it stood that day. The coral line follows the selected date. Moving onto the map keeps the snapshot open for inspection.
 
 ## Reading the ruler
 

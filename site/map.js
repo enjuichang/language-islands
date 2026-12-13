@@ -1,7 +1,7 @@
 import {cell, width, height, scale} from "./terrain.js";
 import {contourRings,nearestLandSample} from "./contours.js";
 import {mixedStripe,unknownColor,newLandColor} from "./proficiency.js";
-import {worldTransform,wrapWorldX} from "./viewport.js";
+import {clampY,worldTransform,wrapWorldX} from "./viewport.js";
 
 export const terrainColors = [
   [198,222,212],[186,215,204],[171,205,193],[153,193,181],[129,171,157],
@@ -166,7 +166,22 @@ function paintTile(ctx,chart,frame,viewport) {
   ctx.fillStyle="#314e3b12";ctx.fill(chart.ink.grain);
   worldTransform(ctx,frame,viewport,100);
   drawInk(ctx,chart);
+  drawNeatline(ctx,left,right,frame.top*ry,(frame.top+frame.h*frame.zoom)*ry,ry);
   ctx.restore();
+}
+
+// The double rule of a printed chart along the top and bottom edges, constant in screen pixels.
+// The left and right edges wrap, so they have none.
+function drawNeatline(ctx,left,right,top,bottom,ry) {
+  ctx.resetTransform();
+  ctx.globalAlpha=.7;ctx.strokeStyle=palette[5];
+  for (const [inset,width] of [[.75,1.5],[4+1.5+.375,.75]]) {
+    ctx.lineWidth=width*ry;ctx.beginPath();
+    ctx.moveTo(left,top+inset*ry);ctx.lineTo(right,top+inset*ry);
+    ctx.moveTo(left,bottom-inset*ry);ctx.lineTo(right,bottom-inset*ry);
+    ctx.stroke();
+  }
+  ctx.globalAlpha=1;
 }
 
 function chartInk({field,water,theme}) {
@@ -240,6 +255,7 @@ export function camera(ocean, plane, onViewChange = ()=>{}) {
   function apply() {
     if (!ocean.clientWidth || !ocean.clientHeight) return;
     measure();
+    if (!orbit) centerY=clampY(centerY,ocean.clientHeight,h,zoom);
     left=ocean.clientWidth/2-w*zoom*(orbit ? 0.5 : centerX/14);
     top=ocean.clientHeight/2-h*zoom*(orbit ? 0.5 : centerY/9);
     document.getElementById("zoom-out").disabled=zoom===1;
@@ -249,7 +265,8 @@ export function camera(ocean, plane, onViewChange = ()=>{}) {
   function center(point,atZoom=maximum>4?4:1.65) {
     zoom=atZoom;
     centerX=wrapWorldX(point.x);
-    centerY=Math.max(0,Math.min(9,point.y));
+    measure();
+    centerY=orbit||!h?point.y:clampY(point.y,ocean.clientHeight,h,zoom);
     apply();
   }
   function panBy(dx,dy) {

@@ -7,7 +7,7 @@ import {globeMesh, drawGlobe} from "../site/relief.js";
 import {camera} from "../site/map.js";
 import {groupSubtopics, subtopicLabels, subtopicZoom, wordLabels} from "../site/bunpro-map.js";
 import {atDate} from "../site/collection.js";
-import {bufferSize, screenPoint, worldPoint, wrapWorldX, nearestWorldX, motionPixels, settledPixels} from "../site/viewport.js";
+import {bufferSize, clampY, screenPoint, worldPoint, wrapWorldX, nearestWorldX, motionPixels, settledPixels} from "../site/viewport.js";
 import {contourRings, coastCell} from "../site/contours.js";
 import {sample, topics} from "../site/reference.js";
 import {readMapMode, openHistory, closeHistory, chooseColor, legendState} from "../site/map-mode.js";
@@ -201,7 +201,7 @@ test("zoomed subtopics share label space with words and follow visible, level-ma
   assert.ok(wordPlates.every(w=>w.r<=topic.l || w.l>=topic.r || w.b<=topic.t || w.t>=topic.b));
 });
 
-test("the 2D camera wraps drags and horizontal scrolling at every zoom, preserves taps and resets with Fit world",t=>{
+test("the flat camera wraps drags and horizontal scrolling at every zoom, stops at the top and bottom border, preserves taps and resets with Fit world",t=>{
   const controls=new Map(["fit","zoom-in","zoom-out"].map(id=>[id,{}]));
   const browser={
     document:{getElementById:id=>controls.get(id)},window:{devicePixelRatio:1},
@@ -225,7 +225,8 @@ test("the 2D camera wraps drags and horizontal scrolling at every zoom, preserve
   assert.deepEqual(chart.frame,start);
   ocean.onpointermove({...down,clientX:100,clientY:110});
   ocean.onpointerup(down);
-  assert.deepEqual(chart.frame,{...start,left:start.left+60,top:start.top+40});
+  // The map is shorter than the portrait window at zoom 1, so it stays centered.
+  assert.deepEqual(chart.frame,{...start,left:start.left+60});
   let suppressed=false;
   const click={detail:1,preventDefault(){},stopPropagation(){suppressed=true;}};
   handlers.click(click);
@@ -233,11 +234,20 @@ test("the 2D camera wraps drags and horizontal scrolling at every zoom, preserve
   ocean.onpointerdown(down);ocean.onpointerup(down);suppressed=false;handlers.click(click);
   assert.equal(suppressed,false);
   for (const id of ["zoom-in","zoom-out"]) controls.get(id).onclick();
-  assert.deepEqual(chart.frame,{...start,left:start.left+60,top:start.top+40});
+  assert.deepEqual(chart.frame,{...start,left:start.left+60});
   chart.panBy(10000,-10000);
   const midpoint=()=>worldPoint({x:200,y:350},chart.frame);
   assert.ok(Math.abs(midpoint().x-4.9)<1e-10);
-  assert.equal(midpoint().y,9);
+  assert.equal(midpoint().y,4.5);
+  // Zoomed in, vertical panning stops with each map edge at the window edge.
+  chart.center({x:7,y:4.5},3.5);
+  chart.panBy(0,10000);
+  assert.equal(chart.frame.top,0);
+  chart.panBy(30,-10000);
+  assert.ok(Math.abs(chart.frame.top+chart.frame.h*3.5-700)<1e-9);
+  assert.ok(Math.abs(midpoint().x-(7-14*30/(400*3.5)))<1e-10);
+  chart.center({x:7,y:.2},3.5);
+  assert.equal(chart.frame.top,0);
   const wheel={target:label,deltaX:0,deltaY:0,deltaMode:0,preventDefault(){}};
   for (const zoom of [1,2,3.5]) {
     chart.center({x:.7,y:4},zoom);
@@ -245,11 +255,25 @@ test("the 2D camera wraps drags and horizontal scrolling at every zoom, preserve
     assert.ok(Math.abs(midpoint().x-13.3)<1e-10);
     handlers.wheel({...wheel,shiftKey:true,deltaY:2040*zoom});
     assert.ok(Math.abs(midpoint().x-.7)<1e-10);
-    assert.ok(Math.abs(midpoint().y-4)<1e-10);
+    assert.ok(Math.abs(midpoint().y-clampY(4,700,384,zoom))<1e-10);
     assert.equal(chart.zoom,zoom);
   }
   controls.get("fit").onclick();
   assert.deepEqual(chart.frame,start);
+});
+
+test("the flat map's vertical center is clamped to its border or centered when the map is shorter than the window",()=>{
+  // Overflow: 450 px map at zoom 2 in a 450 px window shows half the map.
+  assert.equal(clampY(0,450,450,2),2.25);
+  assert.equal(clampY(9,450,450,2),6.75);
+  assert.equal(clampY(5,450,450,2),5);
+  // Exactly filling or shorter than the window: centered.
+  assert.equal(clampY(1,450,450,1),4.5);
+  assert.equal(clampY(8,844,374,1),4.5);
+  // After zooming in further the same edge stays pinned, with a narrower range.
+  assert.equal(clampY(0,450,450,4),1.125);
+  // After the window grows taller the range shrinks back.
+  assert.equal(clampY(0,900,450,4),2.25);
 });
 
 test("words on each side of the seam project to adjacent screen positions and resolve to their original map cells",()=>{

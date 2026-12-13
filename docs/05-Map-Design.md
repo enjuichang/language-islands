@@ -8,7 +8,7 @@ GitHub Pages opens Eric’s published collection of 1,614 entries, including sta
 
 **Atlas** fills the window beneath the navigation bar. At world scale, Japanese place names identify groups of related words. Press **+** once to see dark green subtopic labels with Japanese and English names. Select a subtopic to zoom to its vocabulary and browse every member studied by the displayed date. A continent’s field notes also list its subtopics. Zoom further for more individual Japanese headwords. Select a word or dot to see its kana, English, Traditional Chinese, JLPT and imported Bunpro stage. Close the notes with **×** or Escape. **Fit world** restores the overview. The flat chart and globe draw the visible coastline at the current zoom. Sample and personal collections reach 3.5× and Bunpro reaches 12×. A moving globe refines after you release it. [Rendering and verification](08-Zoom-Resolution.md)
 
-The map mode selector and **2D / Globe** buttons work independently.
+The map mode selector and **Flat / Globe** buttons work independently.
 
 | Control | What it shows |
 | --- | --- |
@@ -16,7 +16,7 @@ The map mode selector and **2D / Globe** buttons work independently.
 | **Proficiency** | Blue through gold to red shows the local mean Bunpro stage, from Beginner (0) to Master (4). Each dot shows its own stage. |
 | **JLPT difficulty** | Five shades of purple show the most common nearby level, light N5 to dark N1. Stripes indicate a tie for the largest share. Each dot shows the word’s own tag. |
 | **History** | Hover or tap along the timeline to see that date’s map. Dot size shows how many words you added that day. Gold-ringed dots mark vocabulary and island milestones. The **Milestones** menu jumps to those dates. Amber on the map marks land that crossed the waterline since the preceding date. History is a toggle over Terrain, Proficiency or JLPT difficulty. Over the stage ramp, new land is an amber outline and hatch on the flat map and a 55% amber blend on the globe, so the stage stays visible. |
-| **2D** | Scroll sideways or use Shift + wheel to circle the world in either direction at any zoom. After a full lap, the same islands and vocabulary come back into view. You can also drag with a mouse or one finger, or focus the map and use the arrow keys. Dragging from a label pans, and tapping it opens its notes. **Fit world** returns to the starting view. |
+| **Flat** | Scroll sideways or use Shift + wheel to circle the world in either direction at any zoom. Vertical panning stops at the double-ruled border along the top and bottom edges. After a full lap, the same islands and vocabulary come back into view. You can also drag with a mouse or one finger, or focus the map and use the arrow keys. Dragging from a label pans, and tapping it opens its notes. **Fit world** returns to the starting view. |
 | **Globe** | A rotating sphere with ocean, shorelines and raised terrain. Drag horizontally or vertically to turn it. The curved arrows rotate east and west. Focus the map and use the keyboard arrows to turn toward either pole. Zoom to read headwords. A search result turns its location toward you. |
 
 | Bunpro stage | Marker color |
