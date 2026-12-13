@@ -1,7 +1,8 @@
+import {formatShortDay, formatMonth, formatYear} from "./i18n.js";
 const dayMs=86400000;
 const stamp=date=>Date.parse(date+"T00:00:00Z");
-const shortDay=new Intl.DateTimeFormat("en",{month:"short",day:"numeric",timeZone:"UTC"});
-const shortMonth=new Intl.DateTimeFormat("en",{month:"short",year:"numeric",timeZone:"UTC"});
+// Formatters follow the active language each time ticks are drawn.
+const shortDay={format:formatShortDay}, shortMonth={format:formatMonth};
 
 // Zero is reserved for the undated starting collection.
 export function historyCalendar(dates) {
@@ -42,7 +43,7 @@ export function calendarTicks({origin,end},width) {
     for (;;month+=monthStep) {
       const ms=Date.UTC(Math.floor(month/12),month%12,1),day=(ms-origin)/dayMs;
       if (day>end) break;
-      if (day>=1) add(day,monthStep>=12?String(new Date(ms).getUTCFullYear()):shortMonth.format(ms));
+      if (day>=1) add(day,monthStep>=12?formatYear(ms):shortMonth.format(ms));
     }
   }
   // Always label the endpoints. Reserve enough space for their inward-facing text.

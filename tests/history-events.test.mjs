@@ -12,8 +12,8 @@ test("activity counts first studies, carries the undated baseline, and marks thr
     {...rows(1,a)[0],status:"saved"},{status:"studied",studied_on:a}];
   const stops=studyHistory(words,datesFor(words));
   assert.deepEqual(stops.map(s=>[s.added,s.total]),[[0,61],[1,62],[200,262],[800,1062]]);
-  assert.deepEqual(stops.map(s=>s.milestones),[[],["First dated study"],["100 words reached","250 words reached"],
-    ["500 words reached","1,000 words reached","Busiest study day"]]);
+  assert.deepEqual(stops.map(s=>s.milestones),[[],[{key:"milestone.firstStudy"}],[{key:"milestone.words",n:100},{key:"milestone.words",n:250}],
+    [{key:"milestone.words",n:500},{key:"milestone.words",n:1000},{key:"milestone.busiest"}]]);
   const subset=studyHistory(words.slice(0,61),["",a,b]);
   assert.ok(subset.every(s=>s.total===61 && !s.added && !s.milestones.length));
   assert.deepEqual(studyHistory([],[""]),[{date:"",added:0,total:0,milestones:[]}]);
@@ -21,9 +21,9 @@ test("activity counts first studies, carries the undated baseline, and marks thr
 
 test("the first sample island join is dated to the new bridge and respects the selected coastline and waterline",()=>{
   const dates=datesFor(sample),options={words:sample,dates,worldDates:dates,bandwidth:1,waterline:1.8,continental:false};
-  const join=[{date:"2026-12-10",label:"First island join"}];
+  const join=[{date:"2026-12-10",milestone:{key:"milestone.firstJoin"}}];
   assert.deepEqual(firstCoastMilestones(options),join);
-  assert.deepEqual(firstCoastMilestones({...options,waterline:2.3}).filter(e=>e.label==="First island join"),[]);
+  assert.deepEqual(firstCoastMilestones({...options,waterline:2.3}).filter(e=>e.milestone.key==="milestone.firstJoin"),[]);
   const land=islands(density(sample),1.8);
   const footprintAt=w=>Uint8Array.from(land.ids,id=>Number(id===land.ids[cell(w)]));
   assert.deepEqual(firstCoastMilestones({...options,footprint:footprintAt(sample[0])}),join);
@@ -34,5 +34,5 @@ test("an emergence milestone records the first dated crossing of the waterline",
   const words=["","2026-01-02","2026-01-03"].map(studied_on=>({x:7,y:4,status:"studied",studied_on}));
   const dates=datesFor(words);
   assert.deepEqual(firstCoastMilestones({words,dates,worldDates:dates,bandwidth:.2,waterline:1.8,continental:false}),
-    [{date:dates[1],label:"First island emergence"}]);
+    [{date:dates[1],milestone:{key:"milestone.firstEmergence"}}]);
 });
