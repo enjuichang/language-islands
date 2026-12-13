@@ -1,4 +1,5 @@
-import {mkdir, copyFile, writeFile, mkdtemp, rename, rm} from "node:fs/promises";
+import {mkdir, copyFile, readFile, writeFile, mkdtemp, rename, rm} from "node:fs/promises";
+import {createHash} from "node:crypto";
 import {fileURLToPath} from "node:url";
 import {join} from "node:path";
 
@@ -7,9 +8,22 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const out = join(root, "dist");
 const stage = await mkdtemp(join(root, ".build-"));
 try {
-  for (const name of ["index.html","styles.css","app.js","map.js","viewport.js","contours.js","bunpro-map.js","continents.js","proficiency.js","climate.js","orthography.js","relief.js","terrain.js","collection.js","reference.js","seal.svg"]) {
-    await copyFile(join(root,"site",name),join(stage,name));
+  // Keep the entry module and all its relative imports on the same release.
+  const names=["styles.css","app.js","map.js","viewport.js","contours.js","bunpro-map.js","continents.js","proficiency.js","climate.js","orthography.js","relief.js","terrain.js","collection.js","reference.js"];
+  const digest=createHash("sha256");
+  const assets=new Map();
+  for (const name of names) {
+    const bytes=await readFile(join(root,"site",name));
+    digest.update(name).update("\0").update(bytes).update("\0");
+    assets.set(name,bytes);
   }
+  const folder="assets/"+digest.digest("hex").slice(0,16);
+  await mkdir(join(stage,folder),{recursive:true});
+  for (const [name,bytes] of assets) await writeFile(join(stage,folder,name),bytes);
+  const html=await readFile(join(root,"site","index.html"),"utf8");
+  await writeFile(join(stage,"index.html"),html.replace('src="./app.js"','src="./'+folder+'/app.js"')
+    .replace('href="./styles.css"','href="./'+folder+'/styles.css"'));
+  await copyFile(join(root,"site","seal.svg"),join(stage,"seal.svg"));
   await copyFile(join(root,"site","bunpro-atlas.json"),join(stage,"bunpro-atlas.json"));
   await copyFile(join(root,"docs","Sample-Words.csv"),join(stage,"Sample-Words.csv"));
   await copyFile(join(root,"CNAME"),join(stage,"CNAME"));
