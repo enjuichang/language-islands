@@ -9,7 +9,7 @@ const out = join(root, "dist");
 const stage = await mkdtemp(join(root, ".build-"));
 try {
   // Keep the entry module and all its relative imports on the same release.
-  const names=["styles.css","app.js","map.js","viewport.js","contours.js","bunpro-map.js","continents.js","proficiency.js","orthography.js","relief.js","terrain.js","collection.js","reference.js"];
+  const names=["styles.css","app.js","history-slider.js","map.js","viewport.js","contours.js","bunpro-map.js","continents.js","proficiency.js","orthography.js","relief.js","terrain.js","collection.js","reference.js"];
   const digest=createHash("sha256");
   const assets=new Map();
   for (const name of names) {

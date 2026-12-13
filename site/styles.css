@@ -210,15 +210,26 @@ main:has(#atlas:not([hidden])){min-height:0;flex:1;display:flex;flex-direction:c
 #history-change{font:.79rem var(--sans);margin:3px 0 9px}
 .replay-controls{justify-content:flex-start;gap:5px}.replay-controls button{height:32px;min-width:30px;padding:0 .45rem}
 #history-play{background:var(--green);border-color:var(--green);color:white;font-weight:600;min-width:64px}
-#history-scrub{flex:1;width:0;min-width:36px;accent-color:var(--green)}
-#history-speed{font:.78rem var(--mono);padding:.42rem 1.3rem .42rem .45rem;background-position:right .32rem center}
+#history-scrub{
+ --history-thumb:18px;--rail:linear-gradient(to right,var(--green) var(--played,0%),#bcc9bc var(--played,0%));
+ display:block;width:100%;height:44px;margin:2px 0 -5px;padding:0;border:0;
+ appearance:none;background:transparent;cursor:pointer;touch-action:none
+}
+#history-scrub::-webkit-slider-runnable-track{height:6px;border-radius:3px;background:var(--rail)}
+#history-scrub::-moz-range-track{height:6px;border-radius:3px;background:var(--rail)}
+#history-scrub::-webkit-slider-thumb{appearance:none;box-sizing:border-box;width:var(--history-thumb);height:var(--history-thumb);margin-top:-6px;border-radius:50%;border:2px solid var(--green);background:var(--card)}
+#history-scrub::-moz-range-thumb{box-sizing:border-box;width:var(--history-thumb);height:var(--history-thumb);border-radius:50%;border:2px solid var(--green);background:var(--card)}
+#history-scrub:disabled{opacity:.5;cursor:default}
+@media(forced-colors:active){#history-scrub{--rail:linear-gradient(CanvasText,CanvasText)}}
+#history-speed{margin-left:auto;font:.78rem var(--mono);padding:.42rem 1.3rem .42rem .45rem;background-position:right .32rem center}
 #history-key:before{content:"";display:inline-block;width:.8rem;height:.55rem;margin-right:.4rem;background:#efa853;border:1px solid #895125}
 .replay-island{margin-top:.7rem;font-size:.86rem}
 .ocean .continent-place,.bunpro-map .continent-place{padding:4px 9px;background:#fbf7e8e8;border:1px solid #8c9e8c;border-radius:4px;box-shadow:0 2px 5px #284e4026}
 .ocean .continent-place strong{font:600 1.02rem var(--serif);letter-spacing:.12em}
 .ocean .continent-place small{font:italic .78rem var(--serif);max-width:none}
 .ocean:has(#theme-key:not([hidden])) #inspector{max-height:calc(100% - var(--legend-height,90px) - 48px)}
-@media(max-width:1000px){#history-player{bottom:62px}}
+.history-map #inspector{max-height:calc(100% - var(--history-player-height,180px) - 48px)}
+@media(max-width:1000px){#history-player{bottom:62px}.history-map #inspector{max-height:calc(100% - var(--history-player-height,180px) - 88px)}}
 @media(max-width:680px){
  .mast-inner{min-height:55px;gap:8px;padding:0 12px}.brand{font-size:1.05rem;gap:6px}.brand img{width:31px;height:31px}.brand small{font-size:.62rem}.mast-inner nav{gap:10px}nav button{font-size:.82rem}
  .map-tools{left:10px;top:10px}.compass{top:15px;right:16px}.map-controls{left:10px;bottom:10px}.map-controls button{width:34px}
@@ -228,7 +239,7 @@ main:has(#atlas:not([hidden])){min-height:0;flex:1;display:flex;flex-direction:c
  .ocean:has(#theme-key:not([hidden])) #inspector{bottom:58px;max-height:min(34dvh,calc(100% - var(--legend-height,90px) - 146px))}
  .subpage .intro{padding:1.5rem 0 1rem}.intro h1{font-size:2.55rem}.settings-row,.settings-panel .history,.settings-panel .water{padding:1rem}.settings-row{flex-wrap:wrap}
  .word-row{grid-template-columns:1fr 1fr auto}.word-row .meaning{grid-column:1/3;grid-row:2}.word-row .translation{grid-column:1/3}.word-row .chip{grid-column:3;grid-row:1}
- #history-player{bottom:57px;padding:9px 12px}.history-map #inspector{bottom:190px;max-height:28dvh}
+ #history-player{bottom:57px;padding:9px 12px}.history-map #inspector{bottom:calc(65px + var(--history-player-height,180px));max-height:min(28dvh,calc(100% - var(--history-player-height,180px) - 120px))}
  .ocean .continent-place{padding:2px 5px}.ocean .continent-place strong{font-size:.84rem}.ocean .continent-place small{font-size:.66rem}
 }
 @media(max-width:440px){.map-tools{max-width:calc(100% - 42px);flex-wrap:wrap;gap:2px}.map-tools select{font-size:.75rem}.dimensions button{font-size:.71rem;padding:.4rem}.compass{right:8px}}

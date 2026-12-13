@@ -1,5 +1,6 @@
 import {bufferSize, sizeCanvas, motionPixels, settledPixels, screenPoint, worldPoint} from "./viewport.js";
 import {coastCell} from "./contours.js";
+import {bindHistorySlider} from "./history-slider.js";
 import {sample, reference, levels, topics} from "./reference.js";
 import {key, fold, placed, searchable, datesFor, atDate, prepare, preview, parseTable, toCsv, undoBatch} from "./collection.js";
 import {density, islands, coastChanges, reachesFootprint, cell, width as gridWidth, scale} from "./terrain.js";
@@ -57,7 +58,13 @@ let projected=new Map(),activeById=new Map();
 let globeOriented=false;
 const chart=camera($("ocean"),$("plane"),scheduleCamera);
 const legend=document.querySelector(".map-key");
-new ResizeObserver(()=>{ $("ocean").style.setProperty("--legend-height",legend.offsetHeight+"px"); }).observe(legend);
+const furnitureSize=new ResizeObserver(entries=>{
+  for (const {target} of entries) {
+    const name=target===legend?"--legend-height":"--history-player-height";
+    $("ocean").style.setProperty(name,target.offsetHeight+"px");
+  }
+});
+furnitureSize.observe(legend);furnitureSize.observe($("history-player"));
 
 function scheduleCamera() {
   clearFade();
@@ -622,6 +629,7 @@ function captureSurface() {
   ctx.clearRect(0,0,overlay.width,overlay.height);ctx.drawImage(source,0,0);
 }
 function pauseReplay() {
+  cancelHistoryHover();
   if (!replay) return;
   clearTimeout(replay.timer);replay.timer=0;
   updatePlayButton();
@@ -633,6 +641,7 @@ function updatePlayButton() {
   $("history-play").textContent=replay.timer?"Pause":atEnd && lastHistoryIndex()>0?"Replay":"Play";
 }
 function renderPlayer() {
+  cancelHistoryHover();
   $("history-player").hidden=!replay;
   $("ocean").classList.toggle("history-map",Boolean(replay));
   if (!replay) return;
@@ -651,6 +660,7 @@ function renderPlayer() {
   $("history-prev").disabled=index===0;$("history-next").disabled=index===end;
   $("history-play").disabled=$("history-scrub").disabled=$("history-speed").disabled=!end;
   $("history-scrub").max=end;$("history-scrub").value=index;
+  $("history-scrub").style.setProperty("--played", (end?100*index/end:0)+"%");
   $("history-scrub").setAttribute("aria-valuetext",$("history-date").textContent);
   updatePlayButton();
 }
@@ -705,15 +715,25 @@ function scheduleDate() {
   updatePlayButton();
 }
 $("history-play").onclick=()=>{
+  cancelHistoryHover();
   if (replay.timer) {pauseReplay();return;}
   if (date===replayDates().at(-1)) showHistoryDate(0);
   scheduleDate();
 };
-function seekDate(index) {pauseReplay();showHistoryDate(index);}
+function seekDate(index) {
+  pauseReplay();clearFade();
+  if (replay && replayDates()[index]!==date) showHistoryDate(index);
+}
 $("history-prev").onclick=()=>seekDate(replayDates().indexOf(date)-1);
 $("history-next").onclick=()=>seekDate(replayDates().indexOf(date)+1);
-$("history-scrub").oninput=()=>seekDate(Number($("history-scrub").value));
-$("history-speed").onchange=()=>{if (replay.timer) {pauseReplay();scheduleDate();}};
+const cancelHistoryHover=bindHistorySlider($("history-scrub"),()=>{
+  if (replay?.timer) pauseReplay();
+  if (fade) clearFade();
+},seekDate);
+$("history-speed").onchange=()=>{cancelHistoryHover();if (replay.timer) {pauseReplay();scheduleDate();}};
+// A new interaction takes precedence over a hover frame that has yet to paint.
+$("ocean").addEventListener("pointerdown",cancelHistoryHover,true);
+$("ocean").addEventListener("keydown",cancelHistoryHover,true);
 $("whole-history").onclick=()=>{pauseReplay();replay.scope=null;chart.reset();refreshField();};
 document.addEventListener("visibilitychange",()=>{if (document.hidden) pauseReplay();});
 
@@ -816,7 +836,7 @@ $("guide").onclick=()=>{
     "Step through the sample timeline to see 駅そば connect Rail and Meals. Raise the waterline to 2.30 to see them separate again. Select a marker for its meanings or a place name for all words on that island.",
     "Drag the 2D chart to pan, even at the starting zoom. Focus the map to pan with the arrow keys. Fit world brings the whole chart back into view. The same gestures turn the globe.",
     "Zoom in once to see named subtopics such as Food or Family. Select a subtopic to explore its studied words, or keep zooming for more Japanese headwords.",
-    "History replays recorded study dates. Amber land has just risen above the waterline. Select Replay this island in its field notes to follow the same coastline through time.",
+    "In History, hover over the timeline to pause at a study date, or tap or drag it on a touchscreen. Amber marks newly exposed land. Choose Play to continue, or Replay this island in field notes to follow one coastline.",
     "Semantic continents group Bunpro words by their English definitions. Related groups pull closer across the globe. Select a word for its eight closest meanings and their cosine distances, including matches on other continents. Map distances approximate those relationships.",
     "Choose Orthographic islands in Settings to group words by written kanji and kana sequences. Select an island to see its shared spelling and examples.",
     "Proficiency colors nearby Beginner words blue and Master words red. Select land for the local mean stage and the share at each stage. Past dates use stages from the latest Bunpro import.",
