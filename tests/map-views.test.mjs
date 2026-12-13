@@ -10,6 +10,7 @@ import {atDate} from "../site/collection.js";
 import {bufferSize, clampY, screenPoint, worldPoint, wrapWorldX, nearestWorldX, motionPixels, settledPixels} from "../site/viewport.js";
 import {contourRings, coastCell} from "../site/contours.js";
 import {sample, topics} from "../site/reference.js";
+import {readMapMode, openHistory, closeHistory, chooseColor, legendState} from "../site/map-mode.js";
 
 test("a dated continent layout is reproducible and keeps offshore vocabulary",()=>{
   const input=[{x:5,y:4,topic:"動物",srs_stage:"beginner"},{x:5,y:4,topic:"動物",srs_stage:"master"},
@@ -352,4 +353,76 @@ test("a zoomed globe colors and picks both sides of a subcell shoreline, then re
   const hit=cellAt(edge);assert.ok(hit>=0);
   const back=point({x:4,y:4.5});assert.equal(back.visible,false);
   assert.equal(allocations,1);
+});
+
+test("the color map survives entering, rescoping and leaving History",()=>{
+  let state={themeMode:"jlpt",replay:null,date:"2024-12-21"};
+  state=openHistory(state,null,"2024-12-05");
+  assert.equal(state.themeMode,"jlpt");assert.equal(state.date,"2024-12-05");
+  assert.equal(state.replay.returnDate,"2024-12-21");
+  state=chooseColor(state,"proficiency");
+  assert.equal(state.themeMode,"proficiency");assert.equal(state.date,"2024-12-05");
+  assert.equal(state.replay.returnDate,"2024-12-21");
+  const island={name:"Rail"};
+  state=openHistory(state,island,"");
+  assert.equal(state.replay.scope,island);assert.equal(state.replay.returnDate,"2024-12-21");
+  state=closeHistory(state);
+  assert.deepEqual(state,{themeMode:"proficiency",replay:null,date:"2024-12-21"});
+  assert.equal(closeHistory(state),state);
+  assert.equal(chooseColor(state,"terrain").themeMode,null);
+  assert.equal(chooseColor(state,"history").themeMode,null);
+});
+
+test("URLs choose the color map and History independently",()=>{
+  assert.deepEqual(readMapMode("?mode=history"),{themeMode:null,history:true});
+  assert.deepEqual(readMapMode("?mode=history&color=jlpt"),{themeMode:"jlpt",history:true});
+  assert.deepEqual(readMapMode("?color=proficiency"),{themeMode:"proficiency",history:false});
+  assert.deepEqual(readMapMode("?color=terrain&mode=history"),{themeMode:null,history:true});
+  assert.deepEqual(readMapMode("?color=sepia"),{themeMode:null,history:false});
+  assert.deepEqual(readMapMode(""),{themeMode:null,history:false});
+});
+
+test("the legend stays one block and adds New land to a thematic key",()=>{
+  assert.deepEqual(legendState(null,false),{terrain:true,theme:false,history:false,newLandSwatch:false,hatched:false});
+  assert.deepEqual(legendState(null,true),{terrain:false,theme:false,history:true,newLandSwatch:false,hatched:false});
+  assert.deepEqual(legendState("jlpt",false),{terrain:false,theme:true,history:false,newLandSwatch:false,hatched:false});
+  assert.deepEqual(legendState("jlpt",true),{terrain:false,theme:true,history:false,newLandSwatch:true,hatched:false});
+  assert.deepEqual(legendState("proficiency",true),{terrain:false,theme:true,history:false,newLandSwatch:true,hatched:true});
+});
+
+test("the globe blends new land over the stage ramp and replaces JLPT and terrain colors",()=>{
+  const summit={x:7,y:4.5,srs_stage:"beginner",jlpt:"N5"},words=[summit,summit,summit];
+  const field=density(words,.3),mesh=globeMesh(field,1.8,1);
+  const newLand=Uint8Array.from(field,v=>Number(v>=1.8));
+  const centre=(material)=>{
+    let pixels;
+    const ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(p){pixels=p.data;}};
+    const canvas={width:200,height:200,getContext:()=>ctx};
+    drawGlobe(canvas,mesh,material,summit);
+    const j=4*(100*200+100);return [...pixels.slice(j,j+3)];
+  };
+  assert.equal(newLand[cell(summit)],1);
+  const stage=distributionMap(words,.3,false,"proficiency"),level=distributionMap(words,.3,false,"jlpt");
+  const plain=centre({theme:stage}),fresh=centre({theme:stage,newLand});
+  const amber=centre({newLand}),jlpt=centre({theme:level,newLand});
+  assert.deepEqual(jlpt,amber);
+  for (let c=0;c<3;c++) {
+    // Beginner blue stays visible: the blend lies between the stage and amber.
+    assert.ok(Math.min(plain[c],amber[c])-1<=fresh[c] && fresh[c]<=Math.max(plain[c],amber[c])+1);
+  }
+  assert.notDeepEqual(fresh,amber);assert.notDeepEqual(fresh,plain);
+  assert.ok(fresh[2]>amber[2]+20);
+});
+
+test("a themed map assembles the terrain field from its category kernels",()=>{
+  const words=[{x:3,y:4,srs_stage:"beginner",jlpt:"N5"},{x:3.2,y:4.1,srs_stage:"master",jlpt:"Unranked"},
+    {x:13.9,y:2,srs_stage:"",jlpt:"N1"},{x:.1,y:2,srs_stage:"expert",jlpt:"N3"}];
+  for (const spherical of [false,true]) {
+    const field=density(words,.2,undefined,spherical);
+    for (const mode of ["jlpt","proficiency"]) {
+      const map=distributionMap(words,.2,spherical,mode,true);
+      assert.equal(distributionMap(words,.2,spherical,mode).field,undefined);
+      assert.ok(map.field.every((v,i)=>Math.abs(v-field[i])<=1e-12*Math.max(1,field[i])));
+    }
+  }
 });

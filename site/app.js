@@ -8,10 +8,11 @@ import {key, fold, placed, searchable, datesFor, atDate, prepare, preview, parse
 import {density, islands, coastChanges, reachesFootprint, cell, width as gridWidth, scale} from "./terrain.js";
 import {paint, chartTerrain, position, camera} from "./map.js";
 import {bunproBandwidth, describeIslands, spacedLabels, plotVocabulary, dotRadius, groupSubtopics, subtopicLabels, subtopicZoom, wordDetailZoom, wordLabels} from "./bunpro-map.js";
-import {stages, rankOf, categories, markerColor, unknownColor, mixedColor, mixedStripe, distributionMap, localDistribution} from "./proficiency.js";
+import {stages, rankOf, categories, markerColor, unknownColor, mixedColor, mixedStripe, newLandColor, distributionMap, localDistribution} from "./proficiency.js";
 import {spellingLayout,spellingRegions,spellingVersion} from "./orthography.js";
 import {continentalWords,meaningNeighbors,surfaceDistance} from "./continents.js";
 import {globeMesh, drawGlobe} from "./relief.js";
+import {readMapMode, openHistory, closeHistory, chooseColor, legendState} from "./map-mode.js";
 import {t, locale, locales, setLocale, onLocaleChange, chooseLocale, applyStatic, storageKey as localeKey, pageLanguage, pseudoLocale, formatNumber, formatFixed, formatPercent, formatDate, formatShortDay, glossOrder, placeSubtitle} from "./i18n.js";
 
 const $ = id => document.getElementById(id);
@@ -101,7 +102,7 @@ let theme=null;
 let globe=null,shownFrame=null,shownViewport=null;
 let cameraFrame=0,settleTimer=0,movingBudget=motionPixels;
 const facing={x:7,y:4.1};
-let replay=null, growth=null, fade=null;
+let replay=null, growth=null, fade=null, stageCaveat="unseen";
 let historySeries=null,coastWorker=null;
 const historyDate=day=>day?formatDate(day):t("history.startingCollection");
 let worldChanges=null;
@@ -210,7 +211,7 @@ function setCollection(type, latest=true, nextGeography=null) {
   $("word-ink").hidden=type!=="bunpro";
   const hasStages=sourceRows().some(word=>rankOf(word)>=0);
   $("stage-timing").hidden=!hasStages;
-  $("color-mode").value=replay?"history":themeMode??"terrain";
+  syncMapControls();
   $("inspector").hidden=true;
   chart.setMaximum(type==="bunpro"?12:3.5);
   indexLimit=80;
@@ -228,8 +229,11 @@ function refreshField(preferNewest=true) {
   if (preferNewest || !active.includes(selected)) {
     selected=collection==="bunpro" ? (active.find(w=>w.studied_on===date) || active.at(-1)) : active.at(-1);
   }
-  field=density(active,bandwidth(),undefined,continental);
   themeCache.clear();
+  if (themeMode) {
+    const map=distributionMap(active,bandwidth(),continental,themeMode,true);
+    themeCache.set(themeMode,map);field=map.field;
+  } else field=density(active,bandwidth(),undefined,continental);
   refreshTerrain();
 }
 function refreshTerrain() {
@@ -286,7 +290,8 @@ function renderSurface() {
   }
   theme=themeCache.get(themeMode);
   flatChart=null;
-  $("terrain-key").hidden=Boolean(theme || replay);$("theme-key").hidden=!theme;$("history-key").hidden=!replay;
+  const keys=legendState(theme?themeMode:null,Boolean(replay));
+  $("terrain-key").hidden=!keys.terrain;$("theme-key").hidden=!keys.theme;$("history-key").hidden=!keys.history;
   if (theme) {
     const stage=themeMode==="proficiency",scale=$("theme-scale");
     $("theme-title").textContent=stage?t("legend.meanStage"):t("legend.commonLevel");
@@ -295,6 +300,11 @@ function renderSurface() {
     const special=$("theme-special");
     special.replaceChildren(legendSwatch(stage?t("stage.none"):t("level.unranked"),unknownColor));
     if (!stage) special.append(legendSwatch(t("level.mixed"),mixedColor,true));
+    if (keys.newLandSwatch) {
+      const fresh=legendSwatch(t("legend.newLand"),newLandColor);
+      fresh.classList.add("new-land");fresh.classList.toggle("hatched",keys.hatched);
+      special.append(fresh);
+    }
     $("historical-stage").hidden=!stage || collection!=="bunpro" || date===dates.at(-1);
   }
   renderProjection();
@@ -831,8 +841,17 @@ function showHistoryActivity(index) {
   $("history-start").setAttribute("aria-pressed",String(!cursor));
   positionHistoryCursor();
 }
+// Bunpro reports only the current stage, so a past date colors its words by the
+// stage they have now. Say so once, the first time the two are combined.
+function updateStageCaveat() {
+  const combined=Boolean(replay) && themeMode==="proficiency" && collection==="bunpro";
+  if (combined && stageCaveat==="unseen") stageCaveat="showing";
+  else if (!combined && stageCaveat==="showing") stageCaveat="seen";
+  $("history-stage-note").hidden=!combined || stageCaveat!=="showing";
+}
 function renderPlayer() {
   cancelHistoryHover();
+  updateStageCaveat();
   $("history-player").hidden=!replay;
   $("ocean").classList.toggle("history-map",Boolean(replay));
   if (!replay) {
@@ -849,11 +868,22 @@ function renderPlayer() {
   $("history-play").disabled=$("history-scrub").disabled=$("history-speed").disabled=!end;
   updatePlayButton();
 }
+function syncMapControls() {
+  $("color-mode").value=themeMode??"terrain";
+  $("history-toggle").setAttribute("aria-pressed",String(Boolean(replay)));
+}
 function enterHistory(scope=null,startDate="") {
-  const returnDate=replay?.returnDate??date;
-  pauseReplay();replay={scope,returnDate,timer:0};themeMode=null;
-  $("color-mode").value="history";$("inspector").hidden=true;
-  date=startDate;refreshField();
+  pauseReplay();
+  ({replay,date}=openHistory({replay,date},scope,startDate));
+  syncMapControls();$("inspector").hidden=true;
+  refreshField();
+}
+function leaveHistory() {
+  if (!replay) return;
+  pauseReplay();
+  ({replay,date}=closeHistory({replay,date}));
+  syncMapControls();$("inspector").hidden=true;
+  refreshField();
 }
 function focusIslandHistory(id) {
   const footprint=Uint8Array.from(land.ids,component=>Number(component===id));
@@ -1020,14 +1050,13 @@ $("ocean").addEventListener("keydown",event=>{
   else chart.panBy(turn[0]*80,turn[1]*80);
 });
 $("color-mode").onchange=()=>{
-  if ($("color-mode").value==="history") {enterHistory();return;}
-  const restore=replay?.returnDate;
-  pauseReplay();
-  replay=null;
-  themeMode=$("color-mode").value==="terrain"?null:$("color-mode").value;
-  if (restore!==undefined) {
-    date=restore;$("inspector").hidden=true;refreshField();
-  } else {renderSurface();renderDetail();renderMarks();}
+  ({themeMode}=chooseColor({themeMode},$("color-mode").value));
+  renderSurface();renderDetail();renderMarks();
+  updateStageCaveat();
+};
+$("history-toggle").onclick=()=>{
+  if (replay) leaveHistory();
+  else enterHistory(null,date);
 };
 function closeNotes() {
   $("inspector").hidden=true;selectedIsland=0;selectedGroup=null;renderMarks();
@@ -1213,8 +1242,10 @@ async function start() {
     } catch { /* Try the public snapshot if the local copy is unavailable. */ }
   }
   if (!bunpro) $("notice").textContent=t("notice.bunproUnavailable");
+  const requested=readMapMode(location.search);
+  themeMode=requested.themeMode;
   setCollection(bunpro?"bunpro":personal.length?"personal":"sample");
-  if (new URLSearchParams(location.search).get("mode")==="history") enterHistory(null,date);
+  if (requested.history) enterHistory(null,date);
   route();
 }
 start();

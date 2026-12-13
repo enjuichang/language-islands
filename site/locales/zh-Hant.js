@@ -16,7 +16,7 @@ export default {
 
   "atlas.label": "詞彙地圖",
   "atlas.map": "詞彙島嶼地圖。拖曳或使用方向鍵平移平面地圖或轉動地球儀。放大可探索子主題與單字。",
-  "mode.label": "地圖模式",
+  "mode.label": "地圖配色",
   "mode.terrain": "地形",
   "mode.proficiency": "熟練度",
   "mode.jlpt": "JLPT 難度",
@@ -99,6 +99,8 @@ export default {
   "notes.edit": "編輯詞條",
 
   "history.label": "島嶼歷史",
+  "history.toggle": "顯示學習歷史時間軸",
+  "history.stageNote": "階段取自最近一次匯入，因此過去的日期會使用每個單字目前的階段。",
   "history.world": "世界歷史",
   "history.islandScope": "{name} · 島嶼歷史",
   "history.showWorld": "顯示全世界",

@@ -14,6 +14,7 @@ const purple=["#e5d9ef","#c8abdc","#a17fbd","#79529b","#4f2e70"];
 export const difficulty=levels.slice(0,5).map((name,i)=>({name,label:()=>name,color:purple[i]}));
 export const unknownColor="#a4aaa5";
 export const mixedColor="#eed5e9", mixedStripe="#915487";
+export const newLandColor="#efa853";
 export const categories=mode=>mode==="proficiency"?stages:difficulty;
 const categoryOf=(word,mode)=>mode==="proficiency"?rankOf(word):difficulty.findIndex(level=>level.name===word.jlpt);
 export const markerColor=(word,mode)=>categories(mode)[categoryOf(word,mode)]?.color??unknownColor;
@@ -24,14 +25,22 @@ export const stripeRGB=rgb(mixedStripe);
 
 // Each known word contributes its terrain kernel to exactly one category.
 // The grids include water so changing the waterline only changes the clip.
-export function distributionMap(words,bandwidth,spherical,mode) {
-  const groups=categories(mode).map(()=>[]);
+// With withField, the terrain field is assembled from the same kernels, so a
+// themed history step costs about as much as a plain one.
+export function distributionMap(words,bandwidth,spherical,mode,withField=false) {
+  const groups=categories(mode).map(()=>[]),other=[];
   for (const word of words) {
     const rank=categoryOf(word,mode);
     if (rank>=0) groups[rank].push(word);
+    else other.push(word);
   }
   const weights=groups.map(group=>density(group,bandwidth,undefined,spherical));
   const n=weights[0].length;
+  let field;
+  if (withField) {
+    field=density(other,bandwidth,undefined,spherical);
+    for (const grid of weights) for (let i=0;i<n;i++) field[i]+=grid[i];
+  }
   const value=new Float64Array(n).fill(-1), tint=new Uint8ClampedArray(4*n);
   for (let i=0;i<n;i++) {
     let total=0,sum=0,winner=0;
@@ -57,7 +66,7 @@ export function distributionMap(words,bandwidth,spherical,mode) {
     }
     tint[4*i+3]=255;
   }
-  return {mode,weights,value,tint};
+  return {mode,weights,value,tint,field};
 }
 
 export function localDistribution(map,i) {

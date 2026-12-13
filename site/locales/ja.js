@@ -16,7 +16,7 @@ export default {
 
   "atlas.label": "語彙の地図帳",
   "atlas.map": "語彙の島の地図。ドラッグまたは矢印キーで平面地図を動かしたり地球儀を回したりできます。拡大するとサブトピックと単語を探せます。",
-  "mode.label": "地図の表示",
+  "mode.label": "地図の配色",
   "mode.terrain": "地形",
   "mode.proficiency": "習熟度",
   "mode.jlpt": "JLPT レベル",
@@ -99,6 +99,8 @@ export default {
   "notes.edit": "項目を編集",
 
   "history.label": "島の履歴",
+  "history.toggle": "学習履歴のタイムラインを表示",
+  "history.stageNote": "段階は最新のインポートによるもので、過去の日付でも各単語の現在の段階を使います。",
   "history.world": "世界の履歴",
   "history.islandScope": "{name} · 島の履歴",
   "history.showWorld": "世界全体",

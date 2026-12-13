@@ -16,7 +16,7 @@ export default {
 
   "atlas.label": "Vocabulary atlas",
   "atlas.map": "Vocabulary island map. Drag or use arrow keys to pan the flat map or turn the globe. Zoom in to explore subtopics and words.",
-  "mode.label": "Map mode",
+  "mode.label": "Map color",
   "mode.terrain": "Terrain",
   "mode.proficiency": "Proficiency",
   "mode.jlpt": "JLPT difficulty",
@@ -99,6 +99,8 @@ export default {
   "notes.edit": "Edit entry",
 
   "history.label": "Island history",
+  "history.toggle": "Show the study history timeline",
+  "history.stageNote": "Stages are from the latest import, so past dates use the stage each word has now.",
   "history.world": "World history",
   "history.islandScope": "{name} · Island history",
   "history.showWorld": "Show world",
