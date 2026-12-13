@@ -3,12 +3,12 @@ import {placed} from "./collection.js";
 
 // Themes define membership. The current vocabulary determines the distance between themes.
 export const continents=[
-  {ja:"暮らし",en:"Everyday life",topics:["暮らし","食べ物","買い物","住まい","衣服","飲み物","台所","食事"]},
-  {ja:"人と社会",en:"People & society",topics:["人々","家族","関係","仕事","学校","社会"]},
-  {ja:"文化",en:"Culture & expression",topics:["遊び","会話","言葉","音楽","芸術","スポーツ","色","つなぎ言葉"]},
-  {ja:"旅と動き",en:"Travel & movement",topics:["動き","交通","方向","国と地域","旅行","手仕事","道具","鉄道","郵便"]},
-  {ja:"時と思考",en:"Time & thought",topics:["時間","考え","暦","数","気持ち","様子","通信"]},
-  {ja:"自然",en:"The natural world",topics:["天気","動物","植物","自然","体","健康","登山"]},
+  {ja:"暮らし",en:"Everyday life",zh:"日常生活",topics:["暮らし","食べ物","買い物","住まい","衣服","飲み物","台所","食事"]},
+  {ja:"人と社会",en:"People & society",zh:"人與社會",topics:["人々","家族","関係","仕事","学校","社会"]},
+  {ja:"文化",en:"Culture & expression",zh:"文化與表達",topics:["遊び","会話","言葉","音楽","芸術","スポーツ","色","つなぎ言葉"]},
+  {ja:"旅と動き",en:"Travel & movement",zh:"旅行與移動",topics:["動き","交通","方向","国と地域","旅行","手仕事","道具","鉄道","郵便"]},
+  {ja:"時と思考",en:"Time & thought",zh:"時間與思考",topics:["時間","考え","暦","数","気持ち","様子","通信"]},
+  {ja:"自然",en:"The natural world",zh:"自然世界",topics:["天気","動物","植物","自然","体","健康","登山"]},
 ];
 const themes=new Map(continents.flatMap(theme=>theme.topics.map(topic=>[topic,theme])));
 const pi=Math.PI;

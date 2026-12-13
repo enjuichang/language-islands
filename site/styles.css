@@ -288,3 +288,18 @@ main:has(#atlas:not([hidden])){min-height:0;flex:1;display:flex;flex-direction:c
  .ocean .continent-place{padding:2px 5px}.ocean .continent-place strong{font-size:.84rem}.ocean .continent-place small{font-size:.66rem}
 }
 @media(max-width:440px){.map-tools{max-width:calc(100% - 42px);flex-wrap:wrap;gap:2px}.map-tools select{font-size:.75rem}.dimensions button{font-size:.71rem;padding:.4rem}.compass{right:8px}}
+/* Language switcher */
+.mast-inner .brand{margin-right:auto}
+.brand small:empty{display:none}
+.language-switch select{border:1px solid var(--rule);border-radius:5px;background:transparent;font-size:.85rem;padding:.3rem .4rem;color:var(--muted)}
+@media(max-width:680px){.language-switch select{font-size:.74rem;padding:.2rem .15rem;max-width:5.6rem}}
+/* CJK typography. Each language-tagged element resolves the stacks for its own language,
+   so Japanese headwords keep Japanese glyph forms on Chinese pages and the reverse. */
+[lang|=ja]{--serif:Georgia,"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;--sans:"Avenir Next",Avenir,-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif;word-break:auto-phrase}
+[lang|=zh]{--serif:Georgia,"Noto Serif TC","Songti TC","PMingLiU",serif;--sans:"Avenir Next",Avenir,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif}
+[lang|=en]{--serif:Georgia,serif;--sans:"Avenir Next",Avenir,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+:where([lang]:not(html)){font-family:var(--sans)}
+.brand [lang],.kana [lang]{font-family:var(--serif)}
+/* CJK has no true italic, and tight tracking makes characters collide. */
+:is(h1,h2,h3,.brand,.instrument-title h2):is(:lang(ja),:lang(zh)){letter-spacing:normal}
+.ocean :is(.place,.continent-place) small:is(:lang(ja),:lang(zh)){font-style:normal}

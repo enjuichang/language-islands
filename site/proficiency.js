@@ -1,14 +1,17 @@
 import {density} from "./terrain.js";
 import {levels} from "./reference.js";
+import {t, formatFixed} from "./i18n.js";
 
+// Names match Bunpro's stage ids. Labels are translated for display.
 export const stages=[
-  {name:"Beginner",color:"#366ab0"},{name:"Adept",color:"#74b9d1"},{name:"Seasoned",color:"#f0cc83"},
-  {name:"Expert",color:"#df874e"},{name:"Master",color:"#bd483a"},
-];
+  {name:"Beginner",key:"stage.beginner",color:"#366ab0"},{name:"Adept",key:"stage.adept",color:"#74b9d1"},
+  {name:"Seasoned",key:"stage.seasoned",color:"#f0cc83"},{name:"Expert",key:"stage.expert",color:"#df874e"},
+  {name:"Master",key:"stage.master",color:"#bd483a"},
+].map(stage=>({...stage,label:()=>t(stage.key)}));
 const ranks=new Map(stages.map((stage,i)=>[stage.name.toLowerCase(),i]));
 export const rankOf=word=>ranks.get(word.srs_stage)??-1;
 const purple=["#e5d9ef","#c8abdc","#a17fbd","#79529b","#4f2e70"];
-export const difficulty=levels.slice(0,5).map((name,i)=>({name,color:purple[i]}));
+export const difficulty=levels.slice(0,5).map((name,i)=>({name,label:()=>name,color:purple[i]}));
 export const unknownColor="#a4aaa5";
 export const mixedColor="#eed5e9", mixedStripe="#915487";
 export const categories=mode=>mode==="proficiency"?stages:difficulty;
@@ -59,9 +62,9 @@ export function distributionMap(words,bandwidth,spherical,mode) {
 
 export function localDistribution(map,i) {
   const value=map.value[i],labels=categories(map.mode);
-  if (value<0) return {label:map.mode==="proficiency"?"No stage data":"Unranked",shares:[]};
+  if (value<0) return {label:map.mode==="proficiency"?t("stage.none"):t("level.unranked"),shares:[]};
   const total=map.weights.reduce((sum,grid)=>sum+grid[i],0);
-  const shares=labels.map(({name},k)=>({name,share:map.weights[k][i]/total}));
-  const label=map.mode==="proficiency"?"Local mean stage "+value.toFixed(1)+"/4":value===5?"Mixed":"Local JLPT level "+labels[value].name;
+  const shares=labels.map(({label},k)=>({name:label(),share:map.weights[k][i]/total}));
+  const label=map.mode==="proficiency"?t("notes.meanStage",{value:formatFixed(value,1)}):value===5?t("level.mixed"):t("notes.localLevel",{level:labels[value].name});
   return {label,shares};
 }
