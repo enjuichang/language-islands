@@ -43,7 +43,7 @@ For the running local app, see the [full-window atlas, proficiency colors, 3D te
 | [07 · Build and tests](07-Build-and-Tests.md) | Deliver the work in stages, with acceptance tests and a repeatable walkthrough. |
 | [08 · Sharper atlas zoom](08-Zoom-Resolution.md) | Trace and select a shoreline at maximum zoom in 2D and on the globe. |
 
-The local Bunpro atlas opens in **Semantic continents**. Select a word for its eight closest studied meanings and their distances. The separate **Orthographic islands** option in Settings explores shared written forms. **Proficiency** shows the local climate shaped by mountain ridges and stage averages. [Spelling layout and climate model](09-Orthography-and-Climate.md)
+The local Bunpro atlas opens in **Semantic continents**. Select a word for its eight closest studied meanings and their distances. The separate **Orthographic islands** option in Settings explores shared written forms. Select land in **Proficiency** to see the local Bunpro stage mean. Switch to **JLPT difficulty** to see the level distribution around the same spot. [Spelling layout](09-Orthography-and-Climate.md) · [Reading the two maps](10-Proficiency-and-JLPT-Maps.md)
 
 ## Assumptions worth checking on the first real import
 

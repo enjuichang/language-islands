@@ -5,8 +5,7 @@ import {key, fold, placed, searchable, datesFor, atDate, prepare, preview, parse
 import {density, islands, coastChanges, reachesFootprint, cell, width as gridWidth, scale} from "./terrain.js";
 import {paint, chartTerrain, position, camera} from "./map.js";
 import {bunproBandwidth, describeIslands, spacedLabels, plotVocabulary, dotRadius, groupSubtopics, subtopicLabels, subtopicZoom, wordDetailZoom, wordLabels} from "./bunpro-map.js";
-import {stages, rankOf, stageColor, averageStage, regionalStages} from "./proficiency.js";
-import {rainfallField,surfaceClimate,climateNote} from "./climate.js";
+import {stages, rankOf, categories, markerColor, unknownColor, mixedColor, mixedStripe, distributionMap, localDistribution} from "./proficiency.js";
 import {spellingLayout,spellingRegions,spellingVersion} from "./orthography.js";
 import {continentalWords,meaningNeighbors,surfaceDistance} from "./continents.js";
 import {globeMesh, drawGlobe} from "./relief.js";
@@ -46,14 +45,16 @@ const sessionWaterlines=new Map();
 let collection="sample", view="atlas", date="", dates=[], waterline=defaultWaterline(collection);
 let active=[], field, land, visibleTopics=[], selected=null, selectedIsland=0;
 let bunpro=null, regions=[], indexLimit=80;
-let heat=false, tilted=false, climate=null, hydrology=null, surface=null, flatChart=null;
+let themeMode=null, tilted=false, surface=null, flatChart=null;
+const themeCache=new Map();
+let theme=null;
 let globe=null,shownFrame=null,shownViewport=null;
 let cameraFrame=0,settleTimer=0,movingBudget=motionPixels;
 const facing={x:7,y:4.1};
 let replay=null, growth=null, fade=null;
 let geography="islands", continental=false, orthographic=false, selectedCell=-1, mappedWords=[], subtopics=[], selectedGroup=null;
 let projected=new Map(),activeById=new Map();
-let continentClimate="continent", globeOriented=false;
+let globeOriented=false;
 const chart=camera($("ocean"),$("plane"),scheduleCamera);
 const legend=document.querySelector(".map-key");
 new ResizeObserver(()=>{ $("ocean").style.setProperty("--legend-height",legend.offsetHeight+"px"); }).observe(legend);
@@ -125,7 +126,6 @@ function setCollection(type, latest=true, nextGeography=null) {
   if (!same) {
     sessionWaterlines.set(collection,waterline);
     waterline=sessionWaterlines.get(type)??defaultWaterline(type);
-    hydrology=null;
   }
   const legacyKey="kotoba-islands/geography/"+type;
   const prefKey=type==="bunpro"?legacyKey+"/v2":legacyKey;
@@ -142,12 +142,11 @@ function setCollection(type, latest=true, nextGeography=null) {
   collection=type; $("collection").value=type;
   mappedWords=orthographic?loadSpelling(sourceRows()):[];
   $("geography").value=geography;
-  $("climate-scale").value=continental?continentClimate:"island";
   $("ocean").classList.toggle("bunpro-map",type==="bunpro");
   $("word-ink").hidden=type!=="bunpro";
   const hasStages=sourceRows().some(word=>rankOf(word)>=0);
   $("stage-timing").hidden=!hasStages;
-  $("color-mode").value=replay?"history":heat?"proficiency":"terrain";
+  $("color-mode").value=replay?"history":themeMode??"terrain";
   $("inspector").hidden=true;
   chart.setMaximum(type==="bunpro"?12:3.5);
   indexLimit=80;
@@ -165,8 +164,8 @@ function refreshField(preferNewest=true) {
   if (preferNewest || !active.includes(selected)) {
     selected=collection==="bunpro" ? (active.find(w=>w.studied_on===date) || active.at(-1)) : active.at(-1);
   }
-  const next=density(active,bandwidth(),undefined,continental);
-  if (!field || next.some((v,i)=>v!==field[i])) {field=next;hydrology=null;}
+  field=density(active,bandwidth(),undefined,continental);
+  themeCache.clear();
   refreshTerrain();
 }
 function refreshTerrain() {
@@ -174,7 +173,7 @@ function refreshTerrain() {
     replay.scope=null;refreshField();return;
   }
   land=islands(field,waterline,gridWidth,continental);
-  climate=null;selectedCell=-1;
+  globe=null;selectedCell=-1;
   const namedRegions=collection==="bunpro" || continental || orthographic;
   regions=orthographic?spellingRegions(active,land,field):namedRegions?describeIslands(active,land,field,collection==="bunpro"?bunpro.topics:topics):[];
   if (orthographic) subtopics=regions;
@@ -195,15 +194,28 @@ function refreshTerrain() {
   $("empty-map").hidden=active.length!==0 || Boolean(replay);
   if (view==="index") renderIndex();
 }
+function legendSwatch(name,color,striped=false) {
+  const item=element("span",name,"swatch");
+  item.style.setProperty("--swatch",striped?"repeating-linear-gradient(135deg,"+color+" 0 3px,"+mixedStripe+" 3px 5px)":color);
+  return item;
+}
 function renderSurface() {
-  if (heat && !climate) {
-    hydrology??=rainfallField(field,waterline,gridWidth,1,continental);
-    climate=surfaceClimate(hydrology,regionalStages(active,land,continental && $("climate-scale").value==="continent",bandwidth(),continental),land);
+  if (themeMode && !themeCache.has(themeMode)) {
+    themeCache.set(themeMode,distributionMap(active,bandwidth(),continental,themeMode));
   }
-  $("climate-control").hidden=!heat || !continental;
-  $("historical-heat").hidden=collection!=="bunpro" || date===dates.at(-1);
-  flatChart=null;globe=null;
-  $("terrain-key").hidden=heat || Boolean(replay);$("stage-key").hidden=!heat;$("history-key").hidden=!replay;
+  theme=themeCache.get(themeMode);
+  flatChart=null;
+  $("terrain-key").hidden=Boolean(theme || replay);$("theme-key").hidden=!theme;$("history-key").hidden=!replay;
+  if (theme) {
+    const stage=themeMode==="proficiency",scale=$("theme-scale");
+    $("theme-title").textContent=stage?"Local mean stage":"Most common nearby JLPT level";
+    scale.classList.toggle("stage-ramp",stage);
+    scale.replaceChildren(...categories(themeMode).map(({name,color})=>legendSwatch(name,color)));
+    const special=$("theme-special");
+    special.replaceChildren(legendSwatch(stage?"No stage data":"Unranked",unknownColor));
+    if (!stage) special.append(legendSwatch("Mixed",mixedColor,true));
+    $("historical-stage").hidden=!stage || collection!=="bunpro" || date===dates.at(-1);
+  }
   renderProjection();
 }
 function renderProjection(moving=false) {
@@ -226,9 +238,9 @@ function renderProjection(moving=false) {
     globe??=globeMesh(field,waterline,slopeScale(),continental);
     const canvas=$("relief");
     sizeCanvas(canvas,bufferSize(viewport,dpr,moving?movingBudget:settledPixels));
-    surface=drawGlobe(canvas,globe,{climate:heat?climate:null,newLand:replay?growth.newLand:null},facing,frame,viewport);
+    surface=drawGlobe(canvas,globe,{theme,newLand:replay?growth.newLand:null},facing,frame,viewport);
   } else {
-    flatChart??=chartTerrain(field,land,waterline,visibleTopics,slopeScale(),heat?climate:null,replay?growth.newLand:null);
+    flatChart??=chartTerrain(field,land,waterline,visibleTopics,slopeScale(),theme,replay?growth.newLand:null);
     sizeCanvas($("terrain"),size);paint($("terrain"),flatChart,frame,viewport);
   }
   chart.present();
@@ -312,12 +324,15 @@ function renderMarks() {
   const islandLabels=local || orthographic;
   const labels=zoom>=subtopicZoom || continental?[]:islandLabels?spacedLabels(regions,w,h,zoom,surface?.point,orthographic?1:3):visibleTopics;
   const focus=$("inspector").hidden || selectedIsland || selectedGroup ? null : selected;
-  if (local) plotVocabulary($("word-ink"),active,focus,$("map-level").value,shownFrame,shownViewport,pointOf,heat);
+  if (local) plotVocabulary($("word-ink"),active,focus,$("map-level").value,shownFrame,shownViewport,pointOf,themeMode);
   if (continental && zoom<subtopicZoom) {
     for (const continent of new Set(active.map(w=>w.continent))) {
       const point=surface?surface.point(continent):continent;
       if (point.visible===false) continue;
-      const tag=button("",()=>selectContinent(continent),"place continent-place");
+      const tag=button("",event=>{
+        selectContinent(continent);
+        if (!event.detail) $("close-notes").focus();
+      },"place continent-place");
       tag.append(language(element("strong",continent.ja),"ja"),element("small",continent.en));
       tag.setAttribute("aria-label","Explore "+continent.en+" continent");
       position(tag,point.x,point.y);marks.append(tag);
@@ -330,7 +345,10 @@ function renderMarks() {
   for (const topic of labels) {
     const point=surface?surface.point(topic):{x:topic.x,y:topic.labelY};
     if (point.visible===false) continue;
-    const tag=button("",()=>orthographic?exploreSpelling(topic.id,topic):selectIsland(land.ids[cell(topic)],cell(topic)),"place");
+    const tag=button("",event=>{
+      if (orthographic) exploreSpelling(topic.id,topic);else selectIsland(land.ids[cell(topic)],cell(topic));
+      if (!event.detail) $("close-notes").focus();
+    },"place");
     tag.append(language(element("strong",topic.ja),"ja"),element("small",topic.en));
     tag.title=[topic.en,topic.zh].filter(Boolean).join(" · ");
     tag.setAttribute("aria-label","Explore "+(orthographic?topic.ja+" spelling":topic.en)+" island");
@@ -342,12 +360,15 @@ function renderMarks() {
     const point=pointOf(word);
     if (point.visible===false) continue;
     const id=land.ids[cell(word)];
-    const pin=button("",()=>selectWord(word),"pin"+(!id?" wet":""));
+    const pin=button("",event=>{
+      selectWord(word);
+      if (!event.detail) $("close-notes").focus();
+    },"pin"+(!id?" wet":""));
     pin.classList.toggle("active",word===focus);
-    if (heat) pin.style.setProperty("--pin-color",stageColor(word));
+    if (themeMode) pin.style.setProperty("--pin-color",markerColor(word,themeMode));
     pin.classList.toggle("dimmed",Boolean($("map-level").value && word.jlpt!==$("map-level").value && word!==selected));
     pin.dataset.title=word.word;
-    pin.title=[word.word,word.reading,word.en,word.zh_Hant,word.jlpt].join(" · ");
+    pin.title=[word.word,word.reading,word.en,word.zh_Hant,word.jlpt,themeMode==="proficiency" && stages[rankOf(word)]?.name].filter(Boolean).join(" · ");
     pin.setAttribute("aria-label",pin.title);
     position(pin,point.x,point.y);marks.append(pin);
   }
@@ -392,8 +413,8 @@ function renderZoomLabels() {
       if (!event.detail) $("close-notes").focus();
     },"word-label"),"ja");
     node.style.left=l+"px";node.style.top=t+"px";node.style.width=(r-l)+"px";
-    if (heat) node.style.setProperty("--label-edge",stageColor(word));
-    node.title=[word.word,word.reading,word.en,word.srs_stage].filter(Boolean).join(" · ");
+    if (themeMode) node.style.setProperty("--label-edge",markerColor(word,themeMode));
+    node.title=[word.word,word.reading,word.en,themeMode==="jlpt"?word.jlpt:word.srs_stage].filter(Boolean).join(" · ");
     layer.append(node);
   }
 }
@@ -404,7 +425,7 @@ $("marks").addEventListener("click",event=>{
   const screen={x:event.clientX-rect.left,y:event.clientY-rect.top};
   const point=worldPoint(screen,shownFrame);
   if (collection==="bunpro") {
-    let nearest=null,best=Math.max(event.pointerType==="touch"?9:4,dotRadius(shownFrame,heat)+1);
+    let nearest=null,best=Math.max(event.pointerType==="touch"?9:4,dotRadius(shownFrame,Boolean(themeMode))+1);
     for (const word of active) {
       const p=pointOf(word);
       if (p.visible===false) continue;
@@ -425,18 +446,36 @@ function tags(words,center=false) {
 }
 function renderDetail() {
   const host=$("word-detail");host.replaceChildren();
-  function regionalNote(words) {
-    if (!heat) return;
-    const {mean,count}=averageStage(words);
-    host.append(element("p",count?"Mean stage "+mean.toFixed(1)+"/4 · "+count+" rated words":"Temperature unrated","climate-detail"));
+  function localNote(index,location="") {
+    if (!theme || index<0 || !land.ids[index]) return;
+    const {label,shares}=localDistribution(theme,index);
+    const block=element("section",undefined,"distribution-note");
+    if (location) block.append(element("small",location));
+    block.append(element("strong",label));
+    if (shares.length) {
+      block.append(element("small","Distance-weighted shares"));
+      const list=element("dl",undefined,"shares");
+      for (const [k,{name,share}] of shares.entries()) {
+        const fraction=share*100;
+        const term=element("dt");term.append(legendSwatch(name,categories(themeMode)[k].color));list.append(term);
+        list.append(element("dd",fraction>0 && fraction<.1?"<0.1%":Number(fraction.toFixed(1))+"%"));
+      }
+      block.append(list);
+    }
+    host.append(block);
   }
-  function localNote(index) {
-    if (!heat) return;
-    const note=climateNote(climate,index);
-    if (note) host.append(element("p",note,"climate-detail"));
+  function groupNote(words,anchor) {
+    if (!theme) return;
+    let closest=null,best=Infinity;
+    for (const word of words) {
+      if (!land.ids[cell(word)]) continue;
+      const distance=continental?surfaceDistance(word,anchor):Math.hypot(word.x-anchor.x,word.y-anchor.y);
+      if (distance<best) {closest=word;best=distance;}
+    }
+    if (closest) localNote(cell(closest),"Near "+closest.word);
   }
   function stageDate() {
-    if (heat && collection==="bunpro") host.append(element("small","Stages from the latest Bunpro import.","bunpro-meta"));
+    if (themeMode==="proficiency" && collection==="bunpro") host.append(element("small","Stages from the latest Bunpro import.","bunpro-meta"));
   }
   if (selectedGroup?.subtopic) {
     const {ja,en,zh,continent,words}=selectedGroup.subtopic;
@@ -444,7 +483,7 @@ function renderDetail() {
       element("p",[en,words.length+" studied "+(words.length===1?"word":"words")].filter(Boolean).join(" · "),"kana"));
     if (zh) host.append(language(element("p",zh,"kana"),"zh-Hant"));
     if (continent) host.append(button(continent.en+" continent",()=>selectContinent(continent),"edit-link"));
-    regionalNote(words);stageDate();
+    groupNote(words,selectedGroup.subtopic.anchors[0]);stageDate();
     const list=tags(words,true);list.classList.add("island-words");host.append(list);
     return;
   }
@@ -453,7 +492,7 @@ function renderDetail() {
     const words=active.filter(w=>w.continent===continent);
     host.append(element("span","Continent","kicker"),language(element("h3",continent.ja,"headword"),"ja"),
       element("p",continent.en+" · "+words.length+" words","kana"));
-    regionalNote(words);stageDate();
+    groupNote(words,continent);stageDate();
     const topicList=element("div",undefined,"tags");
     for (const group of subtopics.filter(group=>group.continent===continent)) {
       topicList.append(button((group.en || group.ja)+" · "+group.words.length,()=>selectSubtopic(group)));
@@ -479,7 +518,7 @@ function renderDetail() {
     }
     // Label clicks use their summit; a shoreline click keeps the exact picked cell.
     const index=selectedCell>=0?selectedCell:words.length?cell(words[0]):-1;
-    if (index>=0) localNote(index);else regionalNote(words);
+    localNote(index);
     stageDate();
     host.append(button("Replay this island",()=>focusIslandHistory(selectedIsland),"replay-island"));
     const list=tags(words,orthographic);list.classList.add("island-words");host.append(list);
@@ -490,7 +529,7 @@ function renderDetail() {
   }
   const word=selected, id=land.ids[cell(word)];
   const head=element("div",undefined,"detail-head");
-  head.append(element("span","Selected word","kicker"),element("span",word.jlpt,"chip"));
+  head.append(element("span","Selected word","kicker"),element("span",word.jlpt || "Unranked","chip"));
   const gloss=element("dl",undefined,"gloss");
   gloss.append(element("dt","English"),element("dd",word.en),language(element("dt","繁體中文"),"zh-Hant"),language(element("dd",word.zh_Hant),"zh-Hant"));
   host.append(head,language(element("h3",word.word,"headword"),"ja"),language(element("p",word.reading,"kana"),"ja"),gloss);
@@ -498,6 +537,7 @@ function renderDetail() {
     const stage=stages[rankOf(word)]?.name ?? "Stage unavailable";
     host.append(element("p","Bunpro · "+stage+" · "+(word.studied_on?"First studied "+word.studied_on:"Starting collection"),"bunpro-meta"));
   }
+  if (themeMode==="proficiency" && collection!=="bunpro") host.append(element("p",stages[rankOf(word)]?.name??"No stage data","bunpro-meta"));
   if (id) localNote(cell(word));
   stageDate();
   if (orthographic && word.aliases?.length) host.append(language(element("p","Also written "+word.aliases.join(" · "),"kana"),"ja"));
@@ -615,7 +655,7 @@ function renderPlayer() {
 }
 function enterHistory(scope=null) {
   const returnDate=replay?.returnDate??date;
-  pauseReplay();replay={scope,returnDate,timer:0};heat=false;
+  pauseReplay();replay={scope,returnDate,timer:0};themeMode=null;
   $("color-mode").value="history";$("inspector").hidden=true;
   date=dates[0];refreshField();
 }
@@ -721,9 +761,8 @@ function renderIndex() {
 }
 $("collection").onchange=()=>setCollection($("collection").value);
 $("geography").onchange=()=>setCollection(collection,false,$("geography").value);
-$("climate-scale").onchange=()=>{continentClimate=$("climate-scale").value;climate=null;renderSurface();renderDetail();renderMarks();};
-$("water").oninput=()=>{waterline=Number($("water").value);hydrology=null;refreshTerrain();};
-$("reset").onclick=()=>{waterline=defaultWaterline(collection);hydrology=null;refreshTerrain();};
+$("water").oninput=()=>{waterline=Number($("water").value);refreshTerrain();};
+$("reset").onclick=()=>{waterline=defaultWaterline(collection);refreshTerrain();};
 $("nav-map").onclick=$("return-map").onclick=()=>go("atlas");
 $("nav-settings").onclick=()=>go("settings");
 $("nav-words").onclick=()=>go("index");
@@ -742,7 +781,7 @@ $("color-mode").onchange=()=>{
   const restore=replay?.returnDate;
   pauseReplay();
   replay=null;
-  heat=$("color-mode").value==="proficiency";
+  themeMode=$("color-mode").value==="terrain"?null:$("color-mode").value;
   if (restore!==undefined) {
     date=restore;$("inspector").hidden=true;refreshField();
   } else {renderSurface();renderDetail();renderMarks();}
@@ -775,7 +814,8 @@ $("guide").onclick=()=>{
     "History replays recorded study dates. Amber land has just risen above the waterline. Select Replay this island in its field notes to follow the same coastline through time.",
     "Semantic continents group Bunpro words by their English definitions. Related groups pull closer across the globe. Select a word for its eight closest meanings and their cosine distances, including matches on other continents. Map distances approximate those relationships.",
     "Choose Orthographic islands in Settings to group words by written kanji and kana sequences. Select an island to see its shared spelling and examples.",
-    "In Proficiency, the mean stage sets sea-level heat. Summits are cooler. Ocean air blows west to east, rains on rising slopes, and leaves dry rain shadows. Select land to read its local climate. Dots show individual stages from the latest import.",
+    "Proficiency colors nearby Beginner words blue and Master words red. Select land for the local mean stage and the share at each stage. Past dates use stages from the latest Bunpro import.",
+    "Switch to JLPT difficulty at the same spot. The most common nearby level colors the land from light N5 to dark N1. Stripes mark a tie. A word marker shows its own level.",
     "The sample uses 19 words with illustrated positions and topic names. My collection stays in this browser. Words outside the small reference vocabulary wait in review until their position is available.",
     "JLPT chips are study estimates. Land area is measured in squared kernel bandwidths (h²).",
   ]) host.append(element("p",p));

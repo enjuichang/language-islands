@@ -28,13 +28,12 @@
       <div id="plane"><div id="marks"></div></div>
       <div id="word-labels"></div>
       <div class="map-tools map-furniture">
-        <label><span class="sr">Map mode</span><select id="color-mode"><option value="terrain">Terrain</option><option value="proficiency">Proficiency</option><option value="history">History</option></select></label>
-        <label id="climate-control" hidden><span class="sr">Climate average</span><select id="climate-scale"><option value="island">Island climate</option><option value="continent">Continent climate</option></select></label>
+        <label><span class="sr">Map mode</span><select id="color-mode"><option value="terrain">Terrain</option><option value="proficiency">Proficiency</option><option value="jlpt">JLPT difficulty</option><option value="history">History</option></select></label>
         <div class="dimensions" role="group" aria-label="Terrain view"><button id="flat-view" aria-pressed="true">2D</button><button id="relief-view" aria-pressed="false" title="3D globe">Globe</button></div>
       </div>
       <div class="compass map-furniture" aria-hidden="true"><span>N</span><i></i></div>
       <div class="map-controls map-furniture"><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-out" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit world" title="Fit world">⛶</button><button id="turn-left" aria-label="Rotate left" title="Rotate left" hidden>↶</button><button id="turn-right" aria-label="Rotate right" title="Rotate right" hidden>↷</button></div>
-      <div class="map-key map-furniture"><span id="terrain-key" class="legend"><i></i> Sea <i></i> Shore <i></i> Peak</span><div id="stage-key" hidden aria-label="Surface climate"><strong>Heat from proficiency</strong><small>Beginner → cold · Master → hot</small><div class="rain-key"><span style="--swatch:#dead6f">Dry lee</span><span style="--swatch:#9eb67d">Moist</span><span style="--swatch:#468167">Wet slope</span></div><small>Rain follows terrain · wind west → east</small><small id="historical-heat" hidden>Stages from latest import</small></div><span id="history-key" hidden>New land</span></div>
+      <div class="map-key map-furniture"><span id="terrain-key" class="legend"><i></i> Sea <i></i> Shore <i></i> Peak</span><div id="theme-key" hidden><strong id="theme-title"></strong><div id="theme-scale"></div><div id="theme-special"></div><small id="historical-stage" hidden>Stages from latest import</small></div><span id="history-key" hidden>New land</span></div>
       <section id="history-player" class="map-furniture" aria-label="Island history" hidden>
         <div class="replay-heading"><span id="history-scope">World history</span><button id="whole-history" hidden>Show world</button></div>
         <div class="replay-summary"><strong id="history-date"></strong><span id="history-totals"></span></div>

@@ -1,5 +1,6 @@
 import {cell, width, height, scale} from "./terrain.js";
-import {contourRings} from "./contours.js";
+import {contourRings,nearestLandSample} from "./contours.js";
+import {mixedStripe,unknownColor} from "./proficiency.js";
 import {worldTransform} from "./viewport.js";
 
 export const terrainColors = [
@@ -23,31 +24,46 @@ function bandPath(field,height) {
   return path;
 }
 
-// Give the interpolated shore the color of adjacent land before clipping it
-// to the exact waterline. Paint the vegetation separately at viewport resolution.
-function climateArtwork(climate) {
+function thematicArtwork(theme,field,water) {
   const image=document.createElement("canvas");
   image.width=width;image.height=height;
   const ctx=image.getContext("2d"),pixels=ctx.createImageData(width,height);
-  pixels.data.set(climate.tint);
-  const vegetation=new Path2D();
-  for (let i=0;i<climate.biome.length;i++) {
-    const x=i%width,y=Math.floor(i/width);
-    if (!climate.biome[i]) {
-      let donor=-1;
-      for (let dy=-1;dy<=1 && donor<0;dy++) for (let dx=-1;dx<=1;dx++) {
-        const j=i+dy*width+dx;
-        if (x+dx>=0 && x+dx<width && climate.biome[j]) {donor=j;break;}
-      }
-      if (donor>=0) pixels.data.set(climate.tint.subarray(4*donor,4*donor+4),4*i);
+  pixels.data.set(theme.tint);ctx.putImageData(pixels,0,0);
+  const shorePatches=new Map(),mixed=new Path2D(),unrated=new Path2D();
+  const continuous=theme.mode==="proficiency";
+  const isMixed=i=>theme.mode==="jlpt" && theme.value[i]===5;
+  for (let y=0;y<height;y++) for (let x=0;x<width;x++) {
+    const i=y*width+x;
+    if (field[i]>=water) {
+      if (isMixed(i)) mixed.rect(x-.5,y-.5,1,1);
+      if (continuous && theme.value[i]<0) unrated.rect(x-.5,y-.5,1,1);
     }
-    const r=climate.marks[3*i+2]/255;
-    if (!r) continue;
-    const mx=x+climate.marks[3*i]/255-.5,my=y+climate.marks[3*i+1]/255-.5;
-    vegetation.moveTo(mx+r,my);vegetation.ellipse(mx,my,r,r*.7,0,0,Math.PI*2);
+    if (x===width-1 || y===height-1) continue;
+    const corners=[i,i+1,i+width+1,i+width];
+    if (corners.every(k=>field[k]<water) || corners.every(k=>field[k]>=water)) continue;
+    // In a submerged corner's quadrant the diagonal separates the two possible
+    // nearest land samples. Extend their fills up to the interpolated coastline.
+    for (let j=0;j<4;j++) {
+      if (field[corners[j]]>=water) continue;
+      const cx=x+Number(j===1 || j===2),cy=y+Number(j>=2);
+      const mx=x+.5,my=y+.5;
+      for (const [ex,ey] of [[cx,my],[mx,cy]]) {
+        const id=nearestLandSample(field,water,(cx+ex+mx)/3,(cy+ey+my)/3);
+        const color=rgb(theme.tint.subarray(4*id,4*id+3));
+        if (!shorePatches.has(color)) shorePatches.set(color,new Path2D());
+        const path=shorePatches.get(color);
+        path.moveTo(cx,cy);path.lineTo(ex,ey);path.lineTo(mx,my);path.closePath();
+        if (isMixed(id)) {
+          mixed.moveTo(cx,cy);mixed.lineTo(ex,ey);mixed.lineTo(mx,my);mixed.closePath();
+        }
+      }
+    }
   }
-  ctx.putImageData(pixels,0,0);
-  return {image,vegetation};
+  const stripes=new Path2D();
+  if (theme.mode==="jlpt") for (let k=0;k<width+height;k+=2) {
+    stripes.moveTo(k,0);stripes.lineTo(k-height,height);
+  }
+  return {image,shorePatches,continuous,unrated,mixed,stripes};
 }
 
 function historyMask(land,newLand) {
@@ -65,7 +81,7 @@ function historyMask(land,newLand) {
   return path;
 }
 
-export function chartTerrain(field,land,water,visibleTopics,slope,climate,newLand) {
+export function chartTerrain(field,land,water,visibleTopics,slope,theme,newLand) {
   const cache=new Map();
   function path(t) {
     if (!cache.has(t)) cache.set(t,bandPath(field,t));
@@ -73,8 +89,8 @@ export function chartTerrain(field,land,water,visibleTopics,slope,climate,newLan
   }
   const sea=seaLevels.map(offset=>path(water+offset));
   const coast=path(water);
-  const levels=climate?[.5,1,1.5]:terraces;
-  const chart={field,water,climate:climate?climateArtwork(climate):null,visibleTopics,hasWords:field.some(v=>v>0),sea,coast,
+  const levels=theme?[.5,1,1.5]:terraces;
+  const chart={field,water,theme:theme?thematicArtwork(theme,field,water):null,visibleTopics,hasWords:field.some(v=>v>0),sea,coast,
     hills:levels.map(q=>path(water+q/slope)),history:newLand?historyMask(land,newLand):null};
   chart.ink=chartInk(chart);
   return chart;
@@ -95,9 +111,13 @@ export function paint(canvas,chart,frame,viewport) {
   drawBands(ctx,chart.sea,palette.slice(1,5));
   ctx.save();ctx.clip(chart.coast,"evenodd");
   ctx.fillStyle=palette[6];ctx.fillRect(0,0,width-1,height-1);
-  if (chart.climate) {
-    ctx.drawImage(chart.climate.image,-.5,-.5);
-    ctx.fillStyle="rgba(35,61,35,.28)";ctx.fill(chart.climate.vegetation);
+  if (chart.theme) {
+    ctx.imageSmoothingEnabled=chart.theme.continuous;
+    ctx.drawImage(chart.theme.image,-.5,-.5);
+    if (chart.theme.continuous) {ctx.fillStyle=unknownColor;ctx.fill(chart.theme.unrated);}
+    for (const [color,path] of chart.theme.shorePatches) {ctx.fillStyle=color;ctx.fill(path);}
+    ctx.save();ctx.clip(chart.theme.mixed);
+    ctx.strokeStyle=mixedStripe;ctx.lineWidth=.55;ctx.stroke(chart.theme.stripes);ctx.restore();
   } else drawBands(ctx,chart.hills,palette.slice(7));
   if (chart.history) {ctx.fillStyle="#efa853";ctx.fill(chart.history);}
 
@@ -114,7 +134,7 @@ export function paint(canvas,chart,frame,viewport) {
   ctx.restore();
 }
 
-function chartInk({field,water,climate}) {
+function chartInk({field,water,theme}) {
   let rng=48523;
   const random=()=>((rng=(Math.imul(1664525,rng)+1013904223)>>>0)/4294967296);
   const ripples=new Path2D(),hatches=new Path2D(),grain=new Path2D();
@@ -127,7 +147,7 @@ function chartInk({field,water,climate}) {
       const ink=ripples;
       ink.moveTo(x-8,y); ink.quadraticCurveTo(x-3,y+4,x,y); ink.quadraticCurveTo(x+4,y+4,x+8,y);
       if (chance < .045) { ink.moveTo(x-2,y+5);ink.lineTo(x+6,y+5); }
-    } else if (!climate && value > water+.22 && chance < .75) {
+    } else if (!theme && value > water+.22 && chance < .75) {
       const ink=hatches;
       ink.moveTo(x-4,y+4); ink.lineTo(x,y); ink.moveTo(x,y+4); ink.lineTo(x+3,y+1);
     }
@@ -152,7 +172,7 @@ function drawInk(ink,chart) {
   ink.strokeStyle="#648b7c99";ink.lineWidth=1.4;ink.stroke(chart.ink.ripples);
   ink.strokeStyle="#496b4c8c";ink.lineWidth=1.3;ink.stroke(chart.ink.hatches);
   // Chart illustrations are ink decorations, independent of land connectivity.
-  for (const topic of visibleTopics) {
+  for (const topic of chart.theme?[]:visibleTopics) {
     const x=topic.x*100, y=topic.y*100;
     ink.save(); ink.translate(x,y-10); ink.scale(.9,1);
     ink.lineWidth=1.9; ink.lineJoin="round"; ink.strokeStyle="#355c49"; ink.fillStyle="#d1cf99";

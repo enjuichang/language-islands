@@ -1,4 +1,5 @@
-import {cell,density} from "./terrain.js";
+import {density} from "./terrain.js";
+import {levels} from "./reference.js";
 
 export const stages=[
   {name:"Beginner",color:"#366ab0"},{name:"Adept",color:"#74b9d1"},{name:"Seasoned",color:"#f0cc83"},
@@ -6,40 +7,61 @@ export const stages=[
 ];
 const ranks=new Map(stages.map((stage,i)=>[stage.name.toLowerCase(),i]));
 export const rankOf=word=>ranks.get(word.srs_stage)??-1;
-export const stageColor=word=>stages[rankOf(word)]?.color??"#8b938c";
-export function averageStage(words) {
-  let sum=0,count=0;
+const purple=["#e5d9ef","#c8abdc","#a17fbd","#79529b","#4f2e70"];
+export const difficulty=levels.slice(0,5).map((name,i)=>({name,color:purple[i]}));
+export const unknownColor="#a4aaa5";
+export const mixedColor="#eed5e9", mixedStripe="#915487";
+export const categories=mode=>mode==="proficiency"?stages:difficulty;
+const categoryOf=(word,mode)=>mode==="proficiency"?rankOf(word):difficulty.findIndex(level=>level.name===word.jlpt);
+export const markerColor=(word,mode)=>categories(mode)[categoryOf(word,mode)]?.color??unknownColor;
+const rgb=hex=>[1,3,5].map(start=>parseInt(hex.slice(start,start+2),16));
+const stageRGB=stages.map(s=>rgb(s.color)),levelRGB=purple.map(rgb);
+const neutral=rgb(unknownColor), mixed=rgb(mixedColor);
+export const stripeRGB=rgb(mixedStripe);
+
+// Each known word contributes its terrain kernel to exactly one category.
+// The grids include water so changing the waterline only changes the clip.
+export function distributionMap(words,bandwidth,spherical,mode) {
+  const groups=categories(mode).map(()=>[]);
   for (const word of words) {
-    const rank=rankOf(word);
-    if (rank>=0) {sum+=rank;count++;}
+    const rank=categoryOf(word,mode);
+    if (rank>=0) groups[rank].push(word);
   }
-  return {mean:count?sum/count:-1,count};
-}
-// Every rated lexical item contributes once. At a continental boundary the
-// biggest local density contribution supplies the cell's regional statistics.
-export function regionalStages(words,land,byContinent=false,bandwidth=1,spherical=false) {
-  const groups=new Map();
-  for (const word of words) {
-    const group=byContinent?word.continent:land.ids[cell(word)];
-    if (!group) continue;
-    if (!groups.has(group)) groups.set(group,[]);
-    groups.get(group).push(word);
-  }
-  const mean=new Float32Array(land.ids.length).fill(-1),count=new Uint32Array(mean.length);
-  if (!byContinent) {
-    const stats=new Map([...groups].map(([id,members])=>[id,averageStage(members)]));
-    for (let i=0;i<mean.length;i++) {
-      const group=stats.get(land.ids[i]);
-      if (group) {mean[i]=group.mean;count[i]=group.count;}
+  const weights=groups.map(group=>density(group,bandwidth,undefined,spherical));
+  const n=weights[0].length;
+  const value=new Float64Array(n).fill(-1), tint=new Uint8ClampedArray(4*n);
+  for (let i=0;i<n;i++) {
+    let total=0,sum=0,winner=0;
+    for (let k=0;k<weights.length;k++) {
+      const weight=weights[k][i];
+      total+=weight;sum+=k*weight;
+      if (weight>weights[winner][i]) winner=k;
     }
-  } else {
-    const strongest=new Float64Array(mean.length);
-    for (const members of groups.values()) {
-      const contribution=density(members,bandwidth,undefined,spherical),avg=averageStage(members);
-      for (let i=0;i<mean.length;i++) if (land.ids[i] && contribution[i]>strongest[i]) {
-        strongest[i]=contribution[i];mean[i]=avg.mean;count[i]=avg.count;
+    let color=neutral;
+    if (total && mode==="proficiency") {
+      const mean=value[i]=Math.min(4,sum/total),low=Math.floor(mean),fraction=mean-low;
+      const a=stageRGB[low],b=stageRGB[Math.min(4,low+1)];
+      for (let c=0;c<3;c++) tint[4*i+c]=a[c]+fraction*(b[c]-a[c]);
+    } else {
+      if (total) {
+        const high=weights[winner][i];
+        // Account for roundoff on symmetric spherical kernels.
+        const tied=weights.some((grid,k)=>k!==winner && high-grid[i]<=high*1e-12);
+        value[i]=tied?5:winner;
+        color=tied?mixed:levelRGB[winner];
       }
+      tint[4*i]=color[0];tint[4*i+1]=color[1];tint[4*i+2]=color[2];
     }
+    tint[4*i+3]=255;
   }
-  return {mean,count};
+  return {mode,weights,value,tint};
+}
+
+export function localDistribution(map,i) {
+  const value=map.value[i],labels=categories(map.mode);
+  if (value<0) return {label:map.mode==="proficiency"?"No stage data":"Unranked",shares:[]};
+  const total=map.weights.reduce((sum,grid)=>sum+grid[i],0);
+  const shares=labels.map(({name},k)=>({name,share:map.weights[k][i]/total}));
+  const label=map.mode==="proficiency"?"Local mean stage "+value.toFixed(1)+"/4":value===5?"Mixed":"Local JLPT level "+labels[value].name;
+  return {label,shares};
 }

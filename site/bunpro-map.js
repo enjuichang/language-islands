@@ -1,6 +1,6 @@
 import {screenPoint} from "./viewport.js";
 import {cell} from "./terrain.js";
-import {stageColor} from "./proficiency.js";
+import {markerColor} from "./proficiency.js";
 import {topicName,surfaceCenter,surfaceDistance} from "./continents.js";
 
 // Calibrated once against the first personal reference projection.
@@ -116,16 +116,16 @@ export function spacedLabels(regions, boxWidth, boxHeight, zoom, project=point=>
   return visible;
 }
 
-export function dotRadius(frame,heat) {
-  const radius=(heat && frame.zoom>1.35?2.8:frame.zoom>1.6?2.5:1.6)*Math.sqrt(frame.zoom);
-  return Math.min(heat?5:4.5,radius);
+export function dotRadius(frame,thematic) {
+  const radius=(thematic && frame.zoom>1.35?2.8:frame.zoom>1.6?2.5:1.6)*Math.sqrt(frame.zoom);
+  return Math.min(thematic?5:4.5,radius);
 }
 
-export function plotVocabulary(canvas,words,selected,level,frame,viewport,pointOf,heat) {
+export function plotVocabulary(canvas,words,selected,level,frame,viewport,pointOf,themeMode) {
   const ctx=canvas.getContext("2d");
   ctx.resetTransform();ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.setTransform(canvas.width/viewport.w,0,0,canvas.height/viewport.h,0,0);
-  const radius=dotRadius(frame,heat);
+  const radius=dotRadius(frame,Boolean(themeMode));
   ctx.lineWidth=.8;
   // Batch equal paints. Skip offscreen words before adding a path.
   const paths=new Map();
@@ -136,13 +136,14 @@ export function plotVocabulary(canvas,words,selected,level,frame,viewport,pointO
     const {x,y}=screenPoint(point,frame);
     if (x < -radius || y < -radius || x>viewport.w+radius || y>viewport.h+radius) continue;
     const matches=!level || word.jlpt===level;
-    const color=matches?(heat?stageColor(word):level?"#8a3c20":"#325742a8"):"#52715a28";
+    const color=themeMode ? markerColor(word,themeMode)+(matches?"":"38") :
+      matches?(level?"#8a3c20":"#325742a8"):"#52715a28";
     if (!paths.has(color)) paths.set(color,new Path2D());
     const path=paths.get(color);path.moveTo(x+radius,y);path.arc(x,y,radius,0,2*Math.PI);
   }
   for (const [color,path] of paths) {
     ctx.fillStyle=color;ctx.fill(path);
-    if (heat && color!=="#52715a28") {ctx.strokeStyle="#253d4866";ctx.stroke(path);}
+    if (themeMode && color.length===7) {ctx.strokeStyle="#253d4866";ctx.stroke(path);}
   }
 }
 

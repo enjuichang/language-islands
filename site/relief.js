@@ -1,5 +1,7 @@
 import {width,height,scale} from "./terrain.js";
 
+import {nearestLandSample} from "./contours.js";
+import {stripeRGB} from "./proficiency.js";
 import {terrainColors,terraces} from "./map.js";
 import {screenPoint,worldPoint} from "./viewport.js";
 
@@ -66,7 +68,7 @@ export function drawGlobe(canvas,mesh,material,view,frame,viewport) {
   const lon=longitude(view.x),lat=latitude(view.y);
   const cl=Math.cos(lon),sl=Math.sin(lon),cp=Math.cos(lat),sp=Math.sin(lat);
   const {xs,ys,zs,light,pixels,depth,hit,sin,cos}=frameBuffers(canvas,ctx);
-  const {field,waterline,slopeScale,radii}=mesh,{climate,newLand}=material;
+  const {field,waterline,slopeScale,radii}=mesh,{theme,newLand}=material;
   const data=pixels.data;
   for (let col=0;col<width;col++) {
     sin[col]=sinLon[col]*cl-cosLon[col]*sl;cos[col]=cosLon[col]*cl+sinLon[col]*sl;
@@ -125,6 +127,7 @@ export function drawGlobe(canvas,mesh,material,view,frame,viewport) {
         const sx=gx+x0+u*xB+v*xC,sy=gy+y0+u*yB+v*yC;
         const nearest=Math.round(sy)*width+Math.round(sx);
         if ((field[nearest]>=waterline)===land) id=nearest;
+        else if (land && theme) id=nearestLandSample(field,waterline,sx,sy);
         hit[p]=id;
         if (!land) {
           const shallows=Math.max(0,1+f/waterline);
@@ -140,14 +143,19 @@ export function drawGlobe(canvas,mesh,material,view,frame,viewport) {
           const q=f*slopeScale;
           const coast=.74+.26*Math.min(1,f/shoreWidth);
           const shade=(.69+.39*day+.08*Math.min(0,L))*coast,tint=rim*12;
-          if (climate && !newLand?.[id]) {
-            const ia=4*(climate.biome[a]?a:id),ib=4*(climate.biome[b]?b:id),ic=4*(climate.biome[c]?c:id);
-            const col=Math.round(sx),row=Math.round(sy),k=3*(row*width+col),r=climate.marks[k+2]/255;
-            const dx=sx-col+.5-climate.marks[k]/255,dy=(sy-row+.5-climate.marks[k+1]/255)/.7;
-            const vegetation=dx*dx+dy*dy<r*r?.83:1;
+          if (theme && !newLand?.[id]) {
+            const smooth=theme.mode==="proficiency" && theme.value[id]>=0 && nearest===id;
+            const top=4*(gy*width+gx),bottom=top+4*width,dx=sx-gx,dy=sy-gy;
+            const sum=sx+sy;
+            const stripe=theme.mode==="jlpt" && theme.value[id]===5 && Math.abs(sum-2*Math.round(sum/2))<.55/Math.SQRT2;
             for (let channel=0;channel<3;channel++) {
-              const base=wa*climate.tint[ia+channel]+u*climate.tint[ib+channel]+v*climate.tint[ic+channel];
-              data[j+channel]=base*vegetation*shade+tint;
+              let base=stripe?stripeRGB[channel]:theme.tint[4*id+channel];
+              if (smooth) {
+                const north=(1-dx)*theme.tint[top+channel]+dx*theme.tint[top+4+channel];
+                const south=(1-dx)*theme.tint[bottom+channel]+dx*theme.tint[bottom+4+channel];
+                base=(1-dy)*north+dy*south;
+              }
+              data[j+channel]=base*shade+tint;
             }
           } else {
             const color=newLand?.[id]?historyColor:defaultPalette[Math.min(defaultPalette.length-1,Math.round(q*512))];

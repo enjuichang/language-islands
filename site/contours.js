@@ -74,8 +74,16 @@ export function coastCell(field,t,point) {
     }
     if (!inside) return -1;
   }
+  return nearestLandSample(field,t,gx,gy);
+}
+
+// Inside a partially submerged square, both projections read the closest dry corner.
+export function nearestLandSample(field,t,gx,gy) {
+  const x=Math.min(width-2,Math.max(0,Math.floor(gx))),y=Math.min(height-2,Math.max(0,Math.floor(gy)));
+  const u=gx-x,v=gy-y,i=y*width+x;
+  const ids=[i,i+1,i+width+1,i+width];
   const distances=[u*u+v*v,(1-u)**2+v*v,(1-u)**2+(1-v)**2,u*u+(1-v)**2];
   let best=-1;
-  for (let j=0;j<4;j++) if ((bits & 1<<j) && (best<0 || distances[j]<distances[best])) best=j;
-  return ids[best];
+  for (let j=0;j<4;j++) if (field[ids[j]]>=t && (best<0 || distances[j]<distances[best])) best=j;
+  return best<0?-1:ids[best];
 }

@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {cell, density, islands, coastChanges, reachesFootprint, width, height, scale} from "../site/terrain.js";
-import {rainfallField} from "../site/climate.js";
-import {regionalStages, averageStage} from "../site/proficiency.js";
+import {distributionMap,localDistribution} from "../site/proficiency.js";
 import {continentalWords,continents,meaningNeighbors,surfaceCenter,surfaceDistance} from "../site/continents.js";
 import {globeMesh, drawGlobe} from "../site/relief.js";
 import {groupSubtopics, subtopicLabels, subtopicZoom, wordLabels} from "../site/bunpro-map.js";
@@ -11,18 +10,7 @@ import {bufferSize, screenPoint, worldPoint, motionPixels, settledPixels} from "
 import {contourRings, coastCell} from "../site/contours.js";
 import {sample, topics} from "../site/reference.js";
 
-test("island climate uses one vote per rated word across its entire coast",()=>{
-  const words=[{x:3,y:4,srs_stage:"beginner"},{x:3.125,y:4,srs_stage:"master"},{x:3,y:4}];
-  const field=density(words,.2),land=islands(field,.6),stats=regionalStages(words,land,false,.2);
-  assert.deepEqual(averageStage(words),{mean:2,count:2});
-  assert.equal(stats.mean[cell(words[0])],2);
-  assert.equal(stats.mean[cell(words[1])],2);
-  assert.equal(stats.mean[0],-1);
-  assert.equal(stats.count[cell(words[0])],2);
-  assert.equal(stats.count[0],0);
-});
-
-test("a dated layout is reproducible and continental climate includes offshore words",()=>{
+test("a dated continent layout is reproducible and keeps offshore vocabulary",()=>{
   const input=[{x:5,y:4,topic:"動物",srs_stage:"beginner"},{x:5,y:4,topic:"動物",srs_stage:"master"},
     {x:11,y:7,topic:"動物",srs_stage:"master"},{x:5,y:4,topic:"家族",srs_stage:"expert"}];
   const words=continentalWords(input);
@@ -32,9 +20,7 @@ test("a dated layout is reproducible and continental climate includes offshore w
   assert.equal(input[0].x,5);
   const land=islands(density(words,.1),1.8);
   assert.equal(land.ids[cell(words[2])],0);
-  const stats=regionalStages(words,land,true,.1);
-  assert.ok(Math.abs(stats.mean[cell(words[0])]-8/3)<1e-6);
-  assert.equal(stats.count[cell(words[1])],3);
+
 });
 
 test("history distinguishes new land, newly emerged islands and joins by overlap",()=>{
@@ -97,17 +83,19 @@ test("an earlier study date can expose a true neighbor outside the final top eig
   assert.deepEqual(meaningNeighbors(word,byId).map(n=>n.id),["0","3","4","5","6","7","8","9"]);
 });
 
-test("spherical coasts, heat, wind and island history cross the same longitude seam",()=>{
+test("spherical coasts, local distributions and island history cross the same longitude seam",()=>{
   const theme={},words=[{x:.025,y:3,continent:theme,srs_stage:"master"},
     {x:13.975,y:3,continent:theme,srs_stage:"beginner"}];
   const field=density(words,.15,undefined,true),land=islands(field,1.1,width,true);
   const left=cell({x:0,y:3}),right=cell({x:14,y:3});
   assert.equal(field[left],field[right]);assert.ok(field[left]>1.1);
   assert.equal(land.count,1);assert.equal(land.ids[left],land.ids[right]);
-  const heat=regionalStages(words,land,true,.15,true);
-  assert.equal(heat.mean[left],2);assert.equal(heat.count[right],2);
-  const rain=rainfallField(field,1.1,width,1,true);
-  assert.equal(rain.rain[left],rain.rain[right]);
+  const tagged=words.map((w,i)=>({...w,jlpt:i?"N5":"N1"}));
+  for (const mode of ["proficiency","jlpt"]) {
+    const map=distributionMap(tagged,.15,true,mode);
+    assert.deepEqual(localDistribution(map,left),localDistribution(map,right));
+    assert.ok(Math.abs(map.value[left]-(mode==="jlpt"?5:2))<1e-8);
+  }
   const mask=new Uint8Array(field.length);
   mask[cell(words[1])]=1;
   assert.equal(reachesFootprint(words[0],mask,.15,true),true);

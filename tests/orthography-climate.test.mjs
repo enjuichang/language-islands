@@ -3,8 +3,7 @@ import assert from "node:assert/strict";
 import {atDate} from "../site/collection.js";
 import {cell,density,islands,coastChanges} from "../site/terrain.js";
 import {spellingLayout,spellingRegions,spellingVersion} from "../site/orthography.js";
-import {regionalStages} from "../site/proficiency.js";
-import {rainfallField,surfaceClimate,climateNote,landscapes} from "../site/climate.js";
+import {distributionMap,localDistribution,markerColor} from "../site/proficiency.js";
 import {globeMesh,drawGlobe} from "../site/relief.js";
 import {coastCell} from "../site/contours.js";
 
@@ -47,55 +46,76 @@ test("reference points survive input reordering, later additions, reviews and ti
   assert.equal(changes.newLand[cell(base.words[1])],1);
 });
 
-const ridge=[0,0,0,1.2,1.2,1.6,2.4,3.6,5,7,5,3.6,2.4,1.6,1.2,1.2,0,0,0];
-test("the ocean budget yields a reversible rain shadow, a flatter plain and recharge at sea",()=>{
-  const h=rainfallField(ridge,1,ridge.length);
-  const reverse=rainfallField(ridge,1,ridge.length,-1);
-  const flat=rainfallField(ridge.map(v=>v?1.2:0),1,ridge.length);
-  assert.equal(h.relief[5],h.relief[13]);
-  assert.ok(h.rain[5]>2*h.rain[13] && reverse.rain[13]>2*reverse.rain[5]);
-  assert.deepEqual([...reverse.rain].reverse(),[...h.rain]);
-  assert.ok(flat.rain[5]/flat.rain[13]<1.5);
-  for (let i=3;i<=15;i++) assert.ok(Math.abs(h.rain[i]+h.remaining[i]-h.remaining[i-1])<1e-6);
-  const ridgeLand=ridge.slice(3,16);
-  const crossing=n=>[0,...ridgeLand,...Array(n).fill(0),...ridgeLand,0];
-  const secondIsland=n=>{const f=crossing(n);return rainfallField(f,1,f.length).rain[1+ridgeLand.length+n];};
-  assert.ok(secondIsland(80)>1.35*secondIsland(2));
-  assert.ok(secondIsland(80)>.99*h.rain[3]);
-  const tall=[...ridge,50];assert.deepEqual([...rainfallField(tall,1,tall.length).relief].slice(0,ridge.length),[...h.relief]);
+test("two neighborhoods share one island and respond independently to reviews and JLPT edits",()=>{
+  const west={x:6.75,y:4.5,srs_stage:"beginner",jlpt:"N1"};
+  const east={x:7.25,y:4.5,srs_stage:"master",jlpt:"N5"};
+  const words=[west,{...west},east,{...east}],bw=.24;
+  const field=density(words,bw),land=islands(field,1.8);
+  const left=cell(west),right=cell(east);
+  assert.equal(land.count,1);assert.equal(land.ids[left],land.ids[right]);
+  const maps=rows=>["proficiency","jlpt"].map(mode=>distributionMap(rows,bw,false,mode));
+  const [stage,level]=maps(words);
+  assert.ok(stage.value[left]<1 && stage.value[right]>3);
+  assert.equal(level.value[left],4);assert.equal(level.value[right],0);
+  const updated=[{...west,srs_stage:"master"},...words.slice(1)];
+  const [promoted,sameLevels]=maps(updated);
+  assert.ok(promoted.value[left]>stage.value[left]);assert.deepEqual(sameLevels.value,level.value);
+  updated[0]={...west,jlpt:"N5"};
+  const [sameStages,retagged]=maps(updated);
+  assert.deepEqual(sameStages.value,stage.value);assert.equal(retagged.value[left],0);
+  assert.deepEqual(density(updated,bw),field);
 });
 
-test("mastery warms every rated cell while rainfall and exposure stay fixed, including cold and hot deserts",()=>{
-  const l=islands(ridge,1,ridge.length),h=rainfallField(ridge,1,ridge.length);
-  const climate=(mean,count)=>surfaceClimate(h,{mean:ridge.map(()=>mean),count:ridge.map(()=>count)},l);
-  const cold=climate(0,3),mild=climate(2,3),hot=climate(4,3),unknown=climate(-1,0);
-  assert.strictEqual(hot.rain,cold.rain);assert.strictEqual(hot.exposure,cold.exposure);
-  for (let i=0;i<ridge.length;i++) if (l.ids[i]) assert.ok(hot.temperature[i]>cold.temperature[i]);
-  assert.ok(hot.temperature[9]<hot.temperature[3]);
-  const biome=(c,i)=>landscapes[c.biome[i]].name;
-  assert.equal(biome(cold,15),"Cold desert");assert.equal(biome(hot,15),"Hot desert");
-  assert.equal(biome(hot,3),"Tropical rainforest");assert.equal(biome(mild,5),"Temperate rainforest");
-  assert.equal(biome(cold,5),"Snowy upland");assert.ok(Number.isNaN(unknown.temperature[5]));
-  assert.match(climateNote(unknown,15),/rain shadow · arid · temperature unrated/);
-  assert.match(climateNote(hot,15),/Hot desert · rain shadow.+mean stage 4.0\/4 · 3 rated words/);
+test("local shares distinguish ties, uniform stages and independent missing metadata",()=>{
+  const p={x:7,y:4.5},i=cell(p),unknown={...p,jlpt:"Unranked"};
+  const words=[{...p,srs_stage:"beginner",jlpt:"N5"},{...p,srs_stage:"master",jlpt:"N1"},unknown];
+  const read=(rows,mode)=>localDistribution(distributionMap(rows,.2,false,mode),i);
+  const weights=note=>note.shares.map(item=>item.share);
+  const stage=read(words,"proficiency"),jlpt=read(words,"jlpt");
+  assert.equal(stage.label,"Local mean stage 2.0/4");assert.equal(jlpt.label,"Mixed");
+  assert.deepEqual(weights(stage),[.5,0,0,0,.5]);assert.deepEqual(weights(jlpt),[.5,0,0,0,.5]);
+  assert.deepEqual(jlpt.shares.map(item=>item.name),["N5","N4","N3","N2","N1"]);
+  const uniform=read([{...p,srs_stage:"seasoned"}],"proficiency");
+  assert.equal(uniform.label,stage.label);assert.deepEqual(weights(uniform),[0,0,1,0,0]);
+  assert.equal(read([unknown],"proficiency").label,"No stage data");assert.equal(read([unknown],"jlpt").label,"Unranked");
+  const partial=[{...p,jlpt:"N2"},{...p,srs_stage:"adept"}];
+  assert.deepEqual(weights(read(partial,"jlpt")),[0,0,0,1,0]);
+  assert.deepEqual(weights(read(partial,"proficiency")),[0,1,0,0,0]);
+  const offshore={...p,x:9,jlpt:"N4"};
+  assert.equal(islands(density([...words,offshore],.2),1.8).ids[cell(offshore)],0);
+  assert.notEqual(markerColor(offshore,"jlpt"),markerColor(unknown,"jlpt"));
 });
 
-test("flat and rotated globe picks report the same canonical climate at overview and deep zoom",()=>{
-  const word={x:7,y:4.5,srs_stage:"master"};
-  const words=[word,{...word,x:7.05},{...word,y:4.56,srs_stage:null}];
-  const field=density(words,.3),land=islands(field,1.8),mesh=globeMesh(field,1.8,1);
-  const hydro=rainfallField(field,1.8),model=surfaceClimate(hydro,regionalStages(words,land),land);
+test("flat and rotated globe picks read the same thematic cell at overview and deep zoom",()=>{
+  const word={x:7,y:4.5,srs_stage:"master",jlpt:"N2"};
+  const words=[word,{...word,x:7.05},{...word,y:4.56,srs_stage:null,jlpt:"N1"}];
+  const field=density(words,.3),mesh=globeMesh(field,1.8,1);
   const index=coastCell(field,1.8,word),viewport={w:800,h:600};
-  assert.equal(index,cell(word));assert.equal(model.count[index],2);
   const ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}};
   const canvas={width:800,height:600,getContext:()=>ctx};
-  for (const zoom of [1,12]) {
-    const frame={...viewport,zoom,left:viewport.w*(1-zoom)/2,top:viewport.h*(1-zoom)/2};
-    const globe=drawGlobe(canvas,mesh,{climate:model},{x:7.1,y:4.45},frame,viewport);
-    const p=globe.point(word);assert.equal(p.visible,true);
-    assert.equal(globe.cellAt(p),index);
-    assert.equal(climateNote(model,globe.cellAt(p)),climateNote(model,index));
+  for (const mode of ["proficiency","jlpt"]) {
+    const theme=distributionMap(words,.3,false,mode);
+    for (const zoom of [1,12]) {
+      const frame={...viewport,zoom,left:viewport.w*(1-zoom)/2,top:viewport.h*(1-zoom)/2};
+      const globe=drawGlobe(canvas,mesh,{theme},{x:7.1,y:4.45},frame,viewport);
+      const p=globe.point(word);assert.equal(p.visible,true);
+      assert.equal(globe.cellAt(p),index);
+      assert.deepEqual(localDistribution(theme,globe.cellAt(p)),localDistribution(theme,index));
+    }
   }
-  const none=surfaceClimate(hydro,regionalStages(words.map(w=>({...w,srs_stage:null})),land),land);
-  assert.equal(none.count[index],0);assert.ok(Number.isNaN(none.temperature[index]));
+});
+
+test("an exact JLPT tie paints alternating stripes on land in the globe renderer",()=>{
+  const p={x:7,y:4.5};
+  const words=[{...p,jlpt:"N1"},{...p,jlpt:"N5"}];
+  const field=density(words,.3),mesh=globeMesh(field,1,1);
+  const theme=distributionMap(words,.3,false,"jlpt");
+  const viewport={w:220,h:180},zoom=12;
+  const frame={...viewport,zoom,left:viewport.w*(1-zoom)/2,top:viewport.h*(1-zoom)/2};
+  let pixels;
+  const ctx={createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(image){pixels=image.data;}};
+  const globe=drawGlobe({width:220,height:180,getContext:()=>ctx},mesh,{theme},p,frame,viewport);
+  assert.equal(localDistribution(theme,globe.cellAt(p)).label,"Mixed");
+  const row=Array.from({length:24},(_,i)=>pixels[4*(90*220+98+i)]);
+  assert.ok(Math.max(...row)-Math.min(...row)>55,"the tie must remain visible inside a patch of constant difficulty");
 });
