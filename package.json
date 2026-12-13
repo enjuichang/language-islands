@@ -8,6 +8,8 @@
     "build": "node scripts/build.mjs",
     "atlas:export-public": "node scripts/export-public-atlas.mjs",
     "bunpro:check": "node scripts/bunpro-check.mjs",
-    "bunpro:import": "node scripts/bunpro-import.mjs && .private/geo-env/bin/python scripts/bunpro-project.py"
+    "bunpro:import": "node scripts/bunpro-import.mjs && .private/geo-env/bin/python scripts/bunpro-project.py",
+    "atlas:export-catalog": "node scripts/export-catalog.mjs",
+    "bunpro:export": "node scripts/bunpro-export.mjs"
   }
 }

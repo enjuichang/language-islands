@@ -1,25 +1,7 @@
 import {readFile} from "node:fs/promises";
 
-const base = "https://api.bunpro.jp/api/frontend/user_stats/";
-export const stages = ["beginner","adept","seasoned","expert","master"];
-
-export function reader(token, request = fetch, {settingsToken = true} = {}) {
-  const authorization = settingsToken ? `Token token="${token}"` : `Bearer ${token}`;
-  return async function read(path) {
-    const url = new URL(path, base);
-    if (settingsToken) url.searchParams.set("dangerously_authenticate_using_api_token", "true");
-    const response = await request(url, {
-      method:"GET", redirect:"error", signal:AbortSignal.timeout(15000),
-      headers:{Accept:"application/json", Authorization:authorization},
-    });
-    if (!response.ok) {
-      if (response.status === 429) throw Error("Bunpro rate-limited the check. Retry after the indicated waiting period: " + (response.headers.get("retry-after") || "unspecified"));
-      throw Error("Bunpro returned HTTP " + response.status + ". Check the access method and permissions.");
-    }
-    try { return await response.json(); }
-    catch { throw Error("Bunpro returned an unreadable response."); }
-  };
-}
+// The reader runs in the browser too, so it lives with the site modules.
+export {reader, stages} from "../site/bunpro-fetch.js";
 
 export async function localToken() {
   let token = process.env.BUNPRO_API_TOKEN;

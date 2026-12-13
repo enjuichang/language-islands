@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.bunpro.jp; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f7f0">
   <meta name="description" content="Explore how related Japanese words raise islands and form land bridges in a personal vocabulary atlas.">
@@ -66,6 +67,21 @@
     <div class="settings-panel">
       <div class="settings-row"><div><h2>Collection</h2><p id="map-totals"></p><p id="area"></p></div>
         <label class="collection-select"><span class="sr">Collection</span><select id="collection"><option value="sample">Sample atlas</option><option value="personal">My collection</option></select></label></div>
+      <section class="settings-row my-bunpro" aria-labelledby="my-bunpro-title"><div>
+        <h2 id="my-bunpro-title">Your Bunpro map</h2>
+        <form id="bunpro-key-form" hidden>
+          <p>Paste the API key from <a href="https://bunpro.jp/settings" target="_blank" rel="noopener noreferrer">Bunpro Settings → API</a>. It’s sent only to Bunpro and is not saved unless you choose Remember.</p>
+          <div class="key-row"><label>Bunpro API key<input id="bunpro-key" type="password" autocomplete="off" spellcheck="false"></label>
+            <button class="primary" id="bunpro-build">Build my map</button><button type="button" id="bunpro-cancel" hidden>Cancel</button></div>
+          <label id="bunpro-remember-row" class="check" hidden><input type="checkbox" id="bunpro-remember"> Remember on this device. Anyone using this browser profile could read it.</label>
+        </form>
+        <div id="bunpro-exporter" hidden>
+          <p>Bunpro doesn’t let other websites read your account yet, so make the file on your own computer. Download <a href="./bunpro-export.mjs" download>bunpro-export.mjs</a> and run <code>node bunpro-export.mjs</code> with Node 20 or newer. It asks for the key from <a href="https://bunpro.jp/settings" target="_blank" rel="noopener noreferrer">Bunpro Settings → API</a>, sends it only to Bunpro, and writes <code>my-bunpro.json</code> without the key.</p>
+        </div>
+        <label class="drop" id="bunpro-drop">Drop an export file here or choose one<input id="bunpro-file" type="file" accept=".json,application/json"></label>
+        <p id="bunpro-progress" role="status" aria-live="polite"></p>
+        <div class="form-actions" id="bunpro-actions" hidden><button type="button" id="bunpro-refresh">Refresh</button><button type="button" id="bunpro-forget" hidden>Forget key</button><button type="button" id="bunpro-remove">Remove my Bunpro data</button></div>
+      </div></section>
       <div class="settings-row"><div><h2><label for="geography">Geography</label></h2><p>Semantic continents group Bunpro definitions into neighborhoods of related meanings.</p></div><select id="geography"><option value="continents">Semantic continents</option><option value="islands">Original islands</option><option value="orthographic-ridges-v1">Orthographic islands</option></select></div>
       <div class="settings-row"><div><h2>JLPT highlight</h2><p>Emphasize words at one level on the map.</p></div><label class="map-level"><span class="sr">Highlight JLPT level on map</span><select id="map-level"><option value="">All JLPT levels</option></select></label></div>
       <div class="history"><div class="instrument-title"><h2>Study timeline</h2><span id="date-info"></span></div><div id="timeline" aria-label="Study timeline"></div><p id="change"></p><p id="stage-timing" hidden>Proficiency uses the latest imported Bunpro stage at every date.</p><button id="open-map-history" class="edit-link">Explore this date on the map</button></div>

@@ -30,6 +30,8 @@ await fetch("https://api.bunpro.jp/api/frontend/user_stats/srs_level_overview?da
 
 The `Authorization` header makes this a preflighted request. It works only if Bunpro answers `OPTIONS` with `Access-Control-Allow-Origin` (our origin or `*`) and `Access-Control-Allow-Headers: Authorization`. Record the preflight and response headers in this doc. (This could not be tested while writing: the sandbox's network blocks `api.bunpro.jp`.)
 
+**Result (2026-12-13): blocked.** Run from `https://language-islands.ericenjuicha.ng` in a desktop browser with a deliberately invalid key, the preflighted request failed with `TypeError: Failed to fetch`. A plain `GET` with no `Authorization` header failed the same way, while a `no-cors` request reached Bunpro and came back opaque, so the server is reachable but sends no `Access-Control-Allow-Origin` for this origin. A request to `api.github.com` from the same page succeeded, which rules out the browser itself. The `enjuichang.github.io` origin redirects to the custom domain, so it was not tested separately. Exact preflight headers were not captured (the browser tools don't expose them); a DevTools Network check with a real key would confirm. Consequence: **option A is off**, and the site ships **B** (export file) and **C** (localhost relay). `bunproAllowsBrowsers` in `site/my-bunpro.js` turns A on if Bunpro ever allows the origin (option E).
+
 ### Options by spike result
 
 | | If CORS **is** allowed | If CORS is **blocked** |
@@ -94,6 +96,12 @@ The collection menu then shows **My Bunpro map** (the visitor's), **Eric's Bunpr
 | `scripts/serve.mjs` | Option C proxy route, localhost-only, with the same host and `sec-fetch-site` checks as `/local/bunpro.json`. |
 | `scripts/bunpro-project.py`, new `scripts/export-catalog.mjs` | Catalog fit and export. |
 | `scripts/build.mjs` | Add the new site modules to `names` and copy the catalog files. |
+
+## Implementation status (first PR)
+
+- **Done:** `site/bunpro-fetch.js` shared by the scripts and the browser, with `onProgress`, `signal` and `paced()` (1.1 s pacing, pause on 429 with `Retry-After`). Option B exporter `scripts/bunpro-export.mjs` (`npm run bunpro:export`); `npm run build` inlines the fetch module into a one-file `dist/bunpro-export.mjs` that the settings page links to. Option C relay `/bunpro/srs_level_overview|srs_level_details` in `scripts/serve.mjs`. `site/bunpro-catalog.js` (`readSnapshot`, `normalize`, `nearestMeanings`, `snapshotChanges`), `site/my-bunpro.js` (Settings row, IndexedDB snapshot, Remember only on the custom domain, Refresh, Forget key, Remove), `isBunpro()` in `app.js`, the CSP meta tag, and `scripts/export-catalog.mjs` (`npm run atlas:export-catalog`).
+- **Interim catalog:** until `site/bunpro-catalog.json` exists, the browser uses Eric's published atlas as a partial catalog. A visitor's words that Eric has studied are placed; all others are listed as **Awaiting placement** and still appear on Orthographic islands.
+- **Still to do on Eric's machine:** the catalog enumeration spike, `bunpro-project.py --catalog` writing `.private/bunpro-catalog-atlas.json` in the `bunpro-atlas.json` row shape (with up to 30 neighbors per item), then `npm run atlas:export-catalog`, and the license check before publishing it.
 
 ## Phases
 
