@@ -1,4 +1,4 @@
-import {bufferSize, sizeCanvas, motionPixels, settledPixels, screenPoint, worldPoint} from "./viewport.js";
+import {bufferSize, sizeCanvas, motionPixels, settledPixels, screenPoint, worldPoint, nearestWorldX, wrapWorldX} from "./viewport.js";
 import {coastCell} from "./contours.js";
 import {bindHistorySlider} from "./history-slider.js";
 import {sample, reference, levels, topics} from "./reference.js";
@@ -55,6 +55,7 @@ const facing={x:7,y:4.1};
 let replay=null, growth=null, fade=null;
 let geography="islands", continental=false, orthographic=false, selectedCell=-1, mappedWords=[], subtopics=[], selectedGroup=null;
 let projected=new Map(),activeById=new Map();
+let flatCenterX=7;
 let globeOriented=false;
 const chart=camera($("ocean"),$("plane"),scheduleCamera);
 const legend=document.querySelector(".map-key");
@@ -84,7 +85,11 @@ function scheduleCamera() {
     if (tilted && land && view==="atlas") {renderProjection();renderMarks();}
   },130);
 }
-const pointOf=word=>projected.get(word) ?? word;
+function pointOf(place) {
+  if (surface) return projected.get(place) ?? surface.point(place);
+  const x=nearestWorldX(place.x,flatCenterX);
+  return x===place.x?place:{x,y:place.y};
+}
 const slopeScale=()=>collection==="bunpro" ? (continental ? 0.20 : 0.55) : 1;
 const sourceRows = () => collection==="bunpro" ? bunpro.words : collection==="sample" ? sample : personal;
 const rows = () => continental || orthographic ? mappedWords : sourceRows();
@@ -247,7 +252,8 @@ function renderProjection(moving=false) {
     sizeCanvas(canvas,bufferSize(viewport,dpr,moving?movingBudget:settledPixels));
     surface=drawGlobe(canvas,globe,{theme,newLand:replay?growth.newLand:null},facing,frame,viewport);
   } else {
-    flatChart??=chartTerrain(field,land,waterline,visibleTopics,slopeScale(),theme,replay?growth.newLand:null);
+    flatCenterX=worldPoint({x:viewport.w/2,y:0},frame).x;
+    flatChart??=chartTerrain(field,land,waterline,visibleTopics,slopeScale(),theme,replay?growth.newLand:null,continental);
     sizeCanvas($("terrain"),size);paint($("terrain"),flatChart,frame,viewport);
   }
   chart.present();
@@ -330,12 +336,12 @@ function renderMarks() {
   if (!shownFrame || view!=="atlas") return;
   const {w,h,zoom}=shownFrame;
   const islandLabels=local || orthographic;
-  const labels=zoom>=subtopicZoom || continental?[]:islandLabels?spacedLabels(regions,w,h,zoom,surface?.point,orthographic?1:3):visibleTopics;
+  const labels=zoom>=subtopicZoom || continental?[]:islandLabels?spacedLabels(regions,w,h,zoom,pointOf,orthographic?1:3):visibleTopics;
   const focus=$("inspector").hidden || selectedIsland || selectedGroup ? null : selected;
   if (local) plotVocabulary($("word-ink"),active,focus,$("map-level").value,shownFrame,shownViewport,pointOf,themeMode);
   if (continental && zoom<subtopicZoom) {
     for (const continent of new Set(active.map(w=>w.continent))) {
-      const point=surface?surface.point(continent):continent;
+      const point=pointOf(continent);
       if (point.visible===false) continue;
       const tag=button("",event=>{
         selectContinent(continent);
@@ -344,14 +350,14 @@ function renderMarks() {
       tag.append(language(element("strong",continent.ja),"ja"),element("small",continent.en));
       tag.setAttribute("aria-label","Explore "+continent.en+" continent");
       position(tag,point.x,point.y);marks.append(tag);
-      if (!tilted) {
+      if (!tilted && zoom===1) {
         const margin=7*tag.offsetWidth/(w*zoom);
-        position(tag,Math.max(margin,Math.min(14-margin,point.x)),point.y);
+        position(tag,Math.max(flatCenterX-7+margin,Math.min(flatCenterX+7-margin,point.x)),point.y);
       }
     }
   }
   for (const topic of labels) {
-    const point=surface?surface.point(topic):{x:topic.x,y:topic.labelY};
+    const point=pointOf(topic);
     if (point.visible===false) continue;
     const tag=button("",event=>{
       if (orthographic) exploreSpelling(topic.id,topic);else selectIsland(land.ids[cell(topic)],cell(topic));
@@ -360,7 +366,7 @@ function renderMarks() {
     tag.append(language(element("strong",topic.ja),"ja"),element("small",topic.en));
     tag.title=[topic.en,topic.zh].filter(Boolean).join(" · ");
     tag.setAttribute("aria-label","Explore "+(orthographic?topic.ja+" spelling":topic.en)+" island");
-    position(tag,point.x,point.y);
+    position(tag,point.x,surface?point.y:topic.labelY);
     if (local) tag.style.marginTop=(16/chart.zoom)+"px";
     marks.append(tag);
   }
@@ -426,8 +432,8 @@ function renderZoomLabels() {
     layer.append(node);
   }
 }
-$("marks").addEventListener("click",event=>{
-  if (event.target!==$("marks")) return;
+$("ocean").addEventListener("click",event=>{
+  if (event.target!==$("ocean") && event.target!==$("plane") && event.target!==$("marks")) return;
   if (!shownFrame) return;
   const rect=$("ocean").getBoundingClientRect();
   const screen={x:event.clientX-rect.left,y:event.clientY-rect.top};
@@ -443,7 +449,7 @@ $("marks").addEventListener("click",event=>{
     }
     if (nearest) {selectWord(nearest);return;}
   }
-  const index=surface?surface.cellAt(point):coastCell(field,waterline,point);
+  const index=surface?surface.cellAt(point):coastCell(field,waterline,{x:wrapWorldX(point.x),y:point.y});
   selectIsland(land.ids[index],index);
 
 });
@@ -675,19 +681,22 @@ function focusIslandHistory(id) {
   const localDates=datesFor(active.filter(word=>reachesFootprint(word,footprint,bandwidth(),continental)));
   if (localDates.at(-1)!==date) localDates.push(date);
   const scope={footprint,dates:localDates,waterline,name:islandName(id)};
-  if (tilted) {
+  let islandCenterX=7;
+  if (tilted || continental) {
     let cos=0,sin=0,sumY=0,count=0;
     footprint.forEach((inside,i)=>{
       if (!inside || i%gridWidth===gridWidth-1) return;
       const angle=((i%gridWidth)/scale-7)*Math.PI/7;
       cos+=Math.cos(angle);sin+=Math.sin(angle);sumY+=Math.floor(i/gridWidth)/scale;count++;
     });
-    faceWorldPoint({x:7+7*Math.atan2(sin,cos)/Math.PI,y:sumY/count});renderProjection();
+    islandCenterX=7+7*Math.atan2(sin,cos)/Math.PI;
+    if (tilted) {faceWorldPoint({x:islandCenterX,y:sumY/count});renderProjection();}
   }
-  let left=14,right=0,top=9,bottom=0;
+  let left=Infinity,right=-Infinity,top=9,bottom=0;
   for (let i=0;i<footprint.length;i++) {
     if (!footprint[i]) continue;
     const world={x:(i%gridWidth)/scale,y:Math.floor(i/gridWidth)/scale};
+    if (continental && !tilted) world.x=nearestWorldX(world.x,islandCenterX);
     const p=surface?surface.point(world):world;
     left=Math.min(left,p.x);right=Math.max(right,p.x);top=Math.min(top,p.y);bottom=Math.max(bottom,p.y);
   }
@@ -834,7 +843,7 @@ $("guide").onclick=()=>{
   for (const p of [
     "Each studied word adds a hill at its meaning. Nearby words raise the same ground. A land bridge appears when the ground between two hills reaches the waterline.",
     "Step through the sample timeline to see 駅そば connect Rail and Meals. Raise the waterline to 2.30 to see them separate again. Select a marker for its meanings or a place name for all words on that island.",
-    "Drag the 2D chart to pan, even at the starting zoom. Focus the map to pan with the arrow keys. Fit world brings the whole chart back into view. The same gestures turn the globe.",
+    "The 2D chart wraps around the world at every zoom. Scroll sideways or use Shift + wheel to travel west or east for as many laps as you like. You can also drag the chart or focus it and use the arrow keys. Fit world returns to the starting view.",
     "Zoom in once to see named subtopics such as Food or Family. Select a subtopic to explore its studied words, or keep zooming for more Japanese headwords.",
     "In History, hover over the timeline to pause at a study date, or tap or drag it on a touchscreen. Amber marks newly exposed land. Choose Play to continue, or Replay this island in field notes to follow one coastline.",
     "Semantic continents group Bunpro words by their English definitions. Related groups pull closer across the globe. Select a word for its eight closest meanings and their cosine distances, including matches on other continents. Map distances approximate those relationships.",

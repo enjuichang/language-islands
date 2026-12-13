@@ -1,7 +1,7 @@
 import {cell, width, height, scale} from "./terrain.js";
 import {contourRings,nearestLandSample} from "./contours.js";
 import {mixedStripe,unknownColor} from "./proficiency.js";
-import {worldTransform} from "./viewport.js";
+import {worldTransform,wrapWorldX} from "./viewport.js";
 
 export const terrainColors = [
   [198,222,212],[186,215,204],[171,205,193],[153,193,181],[129,171,157],
@@ -14,11 +14,11 @@ const seaLevels=[-1.3,-.86,-.53,-.27];
 const rgb=color=>"rgb("+color.join(",")+")";
 const palette=terrainColors.map(rgb);
 
-function bandPath(field,height) {
+function bandPath(field,level,columns,offset) {
   const path=new Path2D();
-  for (const ring of contourRings(field,height)) {
-    path.moveTo(...ring[0]);
-    for (let i=1;i<ring.length;i++) path.lineTo(...ring[i]);
+  for (const ring of contourRings(field,level,columns,height)) {
+    path.moveTo(ring[0][0]-offset,ring[0][1]);
+    for (let i=1;i<ring.length;i++) path.lineTo(ring[i][0]-offset,ring[i][1]);
     path.closePath();
   }
   return path;
@@ -81,10 +81,23 @@ function historyMask(land,newLand) {
   return path;
 }
 
-export function chartTerrain(field,land,water,visibleTopics,slope,theme,newLand) {
+export function chartTerrain(field,land,water,visibleTopics,slope,theme,newLand,spherical=false) {
+  // Continue contours across the shared meridian. Their artificial closing
+  // segments then fall outside the tile that is actually drawn.
+  const padding=spherical?1:0,columns=width+2*padding;
+  let contourField=field;
+  if (spherical) {
+    contourField=new Float64Array(columns*height);
+    for (let y=0;y<height;y++) {
+      const row=y*width,start=y*columns;
+      contourField.set(field.subarray(row,row+width),start+1);
+      contourField[start]=field[row+width-2];
+      contourField[start+columns-1]=field[row+1];
+    }
+  }
   const cache=new Map();
   function path(t) {
-    if (!cache.has(t)) cache.set(t,bandPath(field,t));
+    if (!cache.has(t)) cache.set(t,bandPath(contourField,t,columns,padding));
     return cache.get(t);
   }
   const sea=seaLevels.map(offset=>path(water+offset));
@@ -105,12 +118,23 @@ function drawBands(ctx,paths,colors) {
 export function paint(canvas,chart,frame,viewport) {
   const ctx=canvas.getContext("2d");
   ctx.resetTransform();ctx.clearRect(0,0,canvas.width,canvas.height);
-  ctx.save();worldTransform(ctx,frame,viewport,scale);
-  ctx.beginPath();ctx.rect(0,0,width-1,height-1);ctx.clip();
-  ctx.fillStyle=palette[0];ctx.fillRect(0,0,width-1,height-1);
+  const period=frame.w*frame.zoom;
+  const first=Math.floor(-frame.left/period),end=Math.ceil((viewport.w-frame.left)/period);
+  for (let copy=first;copy<end;copy++) {
+    paintTile(ctx,chart,{...frame,left:frame.left+copy*period},viewport);
+  }
+}
+
+function paintTile(ctx,chart,frame,viewport) {
+  const rx=ctx.canvas.width/viewport.w,ry=ctx.canvas.height/viewport.h;
+  const left=Math.round(frame.left*rx),right=Math.round((frame.left+frame.w*frame.zoom)*rx);
+  // Give each device pixel to one tile so fractional pans leave no translucent join.
+  ctx.save();ctx.beginPath();ctx.rect(left,frame.top*ry,right-left,frame.h*frame.zoom*ry);ctx.clip();
+  ctx.fillStyle=palette[0];ctx.fillRect(left,0,right-left,ctx.canvas.height);
+  worldTransform(ctx,frame,viewport,scale);
   drawBands(ctx,chart.sea,palette.slice(1,5));
   ctx.save();ctx.clip(chart.coast,"evenodd");
-  ctx.fillStyle=palette[6];ctx.fillRect(0,0,width-1,height-1);
+  ctx.fillStyle=palette[6];ctx.fillRect(-1,0,width+1,height-1);
   if (chart.theme) {
     ctx.imageSmoothingEnabled=chart.theme.continuous;
     ctx.drawImage(chart.theme.image,-.5,-.5);
@@ -213,13 +237,14 @@ export function camera(ocean, plane, onViewChange = ()=>{}) {
   }
   function center(point,atZoom=maximum>4?4:1.65) {
     zoom=atZoom;
-    centerX=Math.max(0,Math.min(14,point.x));
+    centerX=wrapWorldX(point.x);
     centerY=Math.max(0,Math.min(9,point.y));
     apply();
   }
-  // Bound the center to the chart, so even a word on its edge can be centered at 1×.
   function panBy(dx,dy) {
-    if (!orbit && w && h) center({x:centerX-14*dx/(w*zoom),y:centerY-9*dy/(h*zoom)},zoom);
+    if (orbit || !w || !h) return;
+    const period=w*zoom;
+    center({x:centerX-14*(dx%period)/period,y:centerY-9*dy/(h*zoom)},zoom);
   }
   function scaleBy(factor,x=ocean.clientWidth/2,y=ocean.clientHeight/2) {
     const next=Math.max(1,Math.min(maximum,zoom*factor));

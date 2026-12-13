@@ -7,7 +7,7 @@ import {globeMesh, drawGlobe} from "../site/relief.js";
 import {camera} from "../site/map.js";
 import {groupSubtopics, subtopicLabels, subtopicZoom, wordLabels} from "../site/bunpro-map.js";
 import {atDate} from "../site/collection.js";
-import {bufferSize, screenPoint, worldPoint, motionPixels, settledPixels} from "../site/viewport.js";
+import {bufferSize, screenPoint, worldPoint, wrapWorldX, nearestWorldX, motionPixels, settledPixels} from "../site/viewport.js";
 import {contourRings, coastCell} from "../site/contours.js";
 import {sample, topics} from "../site/reference.js";
 
@@ -200,7 +200,7 @@ test("zoomed subtopics share label space with words and follow visible, level-ma
   assert.ok(wordPlates.every(w=>w.r<=topic.l || w.l>=topic.r || w.b<=topic.t || w.t>=topic.b));
 });
 
-test("the 2D camera pans from labels at 1×, keeps taps and centers Fit world on a tall display",t=>{
+test("the 2D camera wraps drags and horizontal scrolling at every zoom, preserves taps and resets with Fit world",t=>{
   const controls=new Map(["fit","zoom-in","zoom-out"].map(id=>[id,{}]));
   const browser={
     document:{getElementById:id=>controls.get(id)},window:{devicePixelRatio:1},
@@ -212,6 +212,7 @@ test("the 2D camera pans from labels at 1×, keeps taps and centers Fit world on
     t.after(()=>{if (original) Object.defineProperty(globalThis,key,original);else delete globalThis[key];});
   }
   const handlers={},ocean={clientWidth:400,clientHeight:700,
+    getBoundingClientRect:()=>({left:0,top:0}),
     addEventListener(name,callback){handlers[name]=callback;},hasPointerCapture:()=>false,setPointerCapture(){}};
   const chart=camera(ocean,{});chart.reset();
   const start=chart.frame;
@@ -233,9 +234,34 @@ test("the 2D camera pans from labels at 1×, keeps taps and centers Fit world on
   for (const id of ["zoom-in","zoom-out"]) controls.get(id).onclick();
   assert.deepEqual(chart.frame,{...start,left:start.left+60,top:start.top+40});
   chart.panBy(10000,-10000);
-  assert.deepEqual(worldPoint({x:200,y:350},chart.frame),{x:0,y:9});
+  const midpoint=()=>worldPoint({x:200,y:350},chart.frame);
+  assert.ok(Math.abs(midpoint().x-4.9)<1e-10);
+  assert.equal(midpoint().y,9);
+  const wheel={target:label,deltaX:0,deltaY:0,deltaMode:0,preventDefault(){}};
+  for (const zoom of [1,2,3.5]) {
+    chart.center({x:.7,y:4},zoom);
+    handlers.wheel({...wheel,deltaX:-40*zoom});
+    assert.ok(Math.abs(midpoint().x-13.3)<1e-10);
+    handlers.wheel({...wheel,shiftKey:true,deltaY:2040*zoom});
+    assert.ok(Math.abs(midpoint().x-.7)<1e-10);
+    assert.ok(Math.abs(midpoint().y-4)<1e-10);
+    assert.equal(chart.zoom,zoom);
+  }
   controls.get("fit").onclick();
   assert.deepEqual(chart.frame,start);
+});
+
+test("words on each side of the seam project to adjacent screen positions and resolve to their original map cells",()=>{
+  for (const center of [0,.25,13.875]) {
+    const frame={w:700,h:450,left:350-center*100,top:0,zoom:2};
+    const positions=[13.875,.125].map(x=>{
+      const p=screenPoint({x:nearestWorldX(x,center),y:3},frame);
+      assert.equal(wrapWorldX(worldPoint(p,frame).x),x);
+      return p.x;
+    });
+    assert.equal(positions[1]-positions[0],25);
+  }
+  assert.equal(wrapWorldX(-28),0);
 });
 
 test("viewport transforms round trip through pan, zoom and resize within a fixed pixel budget",()=>{
