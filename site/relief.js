@@ -14,9 +14,9 @@ const sinLon=Array.from({length:width},(_,i)=>Math.sin(longitude(i/scale)));
 export function globeMesh(field,waterline,slopeScale,spherical=false) {
   const count=field.length;
   const radii=Float32Array.from(field,v=>{
-    const height=Math.log1p(Math.max(0,v-waterline)*slopeScale);
-    // Vertical exaggeration rises smoothly from 1 at the coast toward 1.8 on summits.
-    return 1+.05*height*(1+.8*height/(1+height));
+    const rise=Math.max(0,v-waterline)*slopeScale;
+    // Keep a gentle rise at the coast and taper toward a 9% ceiling in dense clusters.
+    return 1+.09*rise/(1.8+rise);
   });
   const maxRadius=radii.reduce((highest,r)=>Math.max(highest,r),1);
   const east=new Float32Array(count),south=new Float32Array(count),normal=new Float32Array(count);

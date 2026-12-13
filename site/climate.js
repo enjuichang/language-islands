@@ -38,7 +38,7 @@ export const landscapes=[
   {name:"Ocean",color:[105,156,155]},
   {name:"Cold desert",color:[173,166,150],cover:"sparse"},
   {name:"Tundra",color:[155,175,163]},
-  {name:"Snowy upland",color:[217,237,241]},
+  {name:"Snowy upland",color:[158,183,191]},
   {name:"Wet tundra",color:[160,192,184]},
   {name:"Dry steppe",color:[191,170,126],cover:"sparse"},
   {name:"Grassland",color:[158,182,125]},
@@ -49,7 +49,7 @@ export const landscapes=[
   {name:"Unrated dry land",color:[182,173,151],cover:"sparse"},
   {name:"Unrated moist land",color:[164,178,153]},
   {name:"Unrated wet land",color:[121,163,153]},
-  {name:"Snowfield",color:[224,237,234]},
+  {name:"Snowfield",color:[180,202,205]},
 ];
 const exposures=["open water","lowland","windward slope","rain shadow","exposed upland"];
 function moistureBand(rain) {return rain<.005?0:rain<.012?1:2;}
