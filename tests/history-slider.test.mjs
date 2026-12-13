@@ -47,10 +47,15 @@ test("native input and scope changes supersede hover, including on shorter islan
   assert.equal(h.seeks.at(-1),1);
 });
 
-test("touch, pressed pointers, non-hover devices, and a disabled timeline leave hover idle",t=>{
+test("touch, pressed pointers, non-hover pens, and a disabled timeline leave hover idle",t=>{
   const h=setup(t);
   h.move(329,{pointerType:"touch"});h.move(329,{pointerType:"pen",buttons:1});
-  h.hoverDevice.matches=false;h.move(329);h.hoverDevice.matches=true;
+  h.hoverDevice.matches=false;h.move(329,{pointerType:"pen"});h.hoverDevice.matches=true;
   h.slider.disabled=true;h.move(329);h.paint();
   assert.equal(h.pauses,0);assert.deepEqual(h.seeks,[]);
+});
+
+test("a real mouse can scrub on a device that reports touch as its only input",t=>{
+  const h=setup(t);h.hoverDevice.matches=false;
+  h.move(329);h.paint();assert.deepEqual(h.seeks,[3]);
 });

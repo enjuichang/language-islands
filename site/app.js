@@ -1,6 +1,7 @@
 import {bufferSize, sizeCanvas, motionPixels, settledPixels, screenPoint, worldPoint, nearestWorldX, wrapWorldX} from "./viewport.js";
 import {coastCell} from "./contours.js";
 import {bindHistorySlider} from "./history-slider.js";
+import {studyHistory} from "./history-events.js";
 import {sample, reference, levels, topics} from "./reference.js";
 import {key, fold, placed, searchable, datesFor, atDate, prepare, preview, parseTable, toCsv, undoBatch} from "./collection.js";
 import {density, islands, coastChanges, reachesFootprint, cell, width as gridWidth, scale} from "./terrain.js";
@@ -53,6 +54,9 @@ let globe=null,shownFrame=null,shownViewport=null;
 let cameraFrame=0,settleTimer=0,movingBudget=motionPixels;
 const facing={x:7,y:4.1};
 let replay=null, growth=null, fade=null;
+let historySeries=null,coastWorker=null;
+const historyDateFormat=new Intl.DateTimeFormat("en",{dateStyle:"medium",timeZone:"UTC"});
+const historyDate=day=>day?historyDateFormat.format(new Date(day+"T12:00:00Z")):"Starting collection";
 let geography="islands", continental=false, orthographic=false, selectedCell=-1, mappedWords=[], subtopics=[], selectedGroup=null;
 let projected=new Map(),activeById=new Map();
 let flatCenterX=7;
@@ -646,23 +650,75 @@ function updatePlayButton() {
   const atEnd=date===replayDates().at(-1);
   $("history-play").textContent=replay.timer?"Pause":atEnd && lastHistoryIndex()>0?"Replay":"Play";
 }
+function drawHistoryMarks() {
+  const {stops}=historySeries,marks=$("history-marks"),menu=$("history-milestones");
+  const maximum=stops.reduce((n,stop)=>Math.max(n,stop.added),1);
+  marks.replaceChildren();menu.replaceChildren(new Option("Milestones",""));
+  for (const [i,stop] of stops.entries()) {
+    const mark=element("span",undefined,"history-stop");
+    mark.style.left=100*i/Math.max(1,stops.length-1)+"%";
+    if (stop.added) {
+      const fraction=Math.sqrt(stop.added/maximum);
+      mark.dataset.count=stop.added;
+      mark.style.setProperty("--size",3+9*fraction+"px");
+      mark.style.setProperty("--rise",5+10*fraction+"px");
+    }
+    if (stop.milestones.length) {
+      mark.classList.add("milestone");
+      menu.add(new Option(historyDate(stop.date)+" · "+stop.milestones.join(" · "),i));
+    }
+    marks.append(mark);
+  }
+  menu.disabled=menu.options.length===1;
+}
+function loadHistorySeries() {
+  const stopsAt=replayDates();
+  if (historySeries?.dates===stopsAt && historySeries.waterline===waterline) return;
+  coastWorker?.terminate();coastWorker=null;
+  const footprint=replay.scope?.footprint;
+  const words=(footprint || orthographic)?rows():sourceRows();
+  const members=footprint?words.filter(w=>footprint[cell(w)]):words;
+  const stops=studyHistory(members,stopsAt);
+  const series={dates:stopsAt,stops,waterline};
+  historySeries=series;
+  drawHistoryMarks();
+  if (stops.length===1) return;
+  const worker=new Worker(new URL("./history-worker.js",import.meta.url),{type:"module"});
+  coastWorker=worker;
+  worker.onmessage=({data})=>{
+    if (series!==historySeries) return;
+    worker.terminate();coastWorker=null;
+    if (!data.length) return;
+    for (const event of data) stops[stopsAt.indexOf(event.date)].milestones.push(event.label);
+    drawHistoryMarks();showHistoryActivity(stopsAt.indexOf(date));
+  };
+  worker.postMessage({words,dates:stopsAt,worldDates:dates,bandwidth:bandwidth(),waterline,continental,footprint});
+}
+function showHistoryActivity(index) {
+  const {added,total,milestones}=historySeries.stops[index];
+  const amount=(n,s)=>n.toLocaleString()+" "+s+(n===1?"":"s");
+  $("history-marks").querySelector(".current")?.classList.remove("current");
+  $("history-marks").children[index].classList.add("current");
+  $("history-totals").textContent=amount(total,"word")+" · "+amount(growth.count,"island");
+  const events=date?[amount(added,"new word")]:[lastHistoryIndex()?"Words without a first-study date":"No dated studies in this history"];
+  if (growth.emerged) events.push(amount(growth.emerged,"island")+" emerged");
+  if (growth.joins.length) events.push(amount(growth.joins.length,"join"));
+  $("history-change").textContent=events.concat(milestones).join(" · ");
+}
 function renderPlayer() {
   cancelHistoryHover();
   $("history-player").hidden=!replay;
   $("ocean").classList.toggle("history-map",Boolean(replay));
-  if (!replay) return;
+  if (!replay) {
+    coastWorker?.terminate();coastWorker=null;historySeries=null;
+    return;
+  }
+  loadHistorySeries();
   const {scope}=replay, index=replayDates().indexOf(date),end=lastHistoryIndex();
-  const words=scope?active.filter(w=>scope.footprint[cell(w)]):active;
-  const amount=(n,s)=>n.toLocaleString()+" "+s+(n===1?"":"s");
   $("history-scope").textContent=scope?scope.name+" · Island history":"World history";
   $("whole-history").hidden=!scope;
-  $("history-date").textContent=date?new Intl.DateTimeFormat("en",{dateStyle:"medium",timeZone:"UTC"}).format(new Date(date+"T12:00:00Z")):"Starting collection";
-  $("history-totals").textContent=amount(words.length,"word")+" · "+amount(growth.count,"island");
-  const added=words.filter(w=>w.studied_on===date).length;
-  const events=date?[amount(added,"new word")]:[end?"Words without a first-study date":"No dated studies in this history"];
-  if (growth.emerged) events.push(amount(growth.emerged,"island")+" emerged");
-  if (growth.joins.length) events.push(amount(growth.joins.length,"join"));
-  $("history-change").textContent=events.join(" · ");
+  $("history-date").textContent=historyDate(date);
+  showHistoryActivity(index);
   $("history-prev").disabled=index===0;$("history-next").disabled=index===end;
   $("history-play").disabled=$("history-scrub").disabled=$("history-speed").disabled=!end;
   $("history-scrub").max=end;$("history-scrub").value=index;
@@ -670,11 +726,11 @@ function renderPlayer() {
   $("history-scrub").setAttribute("aria-valuetext",$("history-date").textContent);
   updatePlayButton();
 }
-function enterHistory(scope=null) {
+function enterHistory(scope=null,startDate="") {
   const returnDate=replay?.returnDate??date;
   pauseReplay();replay={scope,returnDate,timer:0};themeMode=null;
   $("color-mode").value="history";$("inspector").hidden=true;
-  date=dates[0];refreshField();
+  date=startDate;refreshField();
 }
 function focusIslandHistory(id) {
   const footprint=Uint8Array.from(land.ids,component=>Number(component===id));
@@ -735,6 +791,10 @@ function seekDate(index) {
 }
 $("history-prev").onclick=()=>seekDate(replayDates().indexOf(date)-1);
 $("history-next").onclick=()=>seekDate(replayDates().indexOf(date)+1);
+$("history-milestones").onchange=event=>{
+  if (event.target.value==="") return;
+  seekDate(Number(event.target.value));event.target.value="";
+};
 const cancelHistoryHover=bindHistorySlider($("history-scrub"),()=>{
   if (replay?.timer) pauseReplay();
   if (fade) clearFade();
@@ -794,6 +854,7 @@ $("geography").onchange=()=>setCollection(collection,false,$("geography").value)
 $("water").oninput=()=>{waterline=Number($("water").value);refreshTerrain();};
 $("reset").onclick=()=>{waterline=defaultWaterline(collection);refreshTerrain();};
 $("nav-map").onclick=$("return-map").onclick=()=>go("atlas");
+$("open-map-history").onclick=()=>{enterHistory(null,date);go("atlas");$("history-scrub").focus();};
 $("nav-settings").onclick=()=>go("settings");
 $("nav-words").onclick=()=>go("index");
 $("flat-view").onclick=()=>changeProjection(false);
@@ -845,7 +906,7 @@ $("guide").onclick=()=>{
     "Step through the sample timeline to see 駅そば connect Rail and Meals. Raise the waterline to 2.30 to see them separate again. Select a marker for its meanings or a place name for all words on that island.",
     "The 2D chart wraps around the world at every zoom. Scroll sideways or use Shift + wheel to travel west or east for as many laps as you like. You can also drag the chart or focus it and use the arrow keys. Fit world returns to the starting view.",
     "Zoom in once to see named subtopics such as Food or Family. Select a subtopic to explore its studied words, or keep zooming for more Japanese headwords.",
-    "In History, hover over the timeline to pause at a study date, or tap or drag it on a touchscreen. Amber marks newly exposed land. Choose Play to continue, or Replay this island in field notes to follow one coastline.",
+    "In History, hover over a dot to see that day’s map and vocabulary count, or tap or drag on a touchscreen. Larger dots mean more words added. Diamonds mark milestones such as reaching 100 words or the first island join. Choose Milestones to jump to one. Amber on the map marks new land. Choose Replay this island in field notes to follow one coastline.",
     "Semantic continents group Bunpro words by their English definitions. Related groups pull closer across the globe. Select a word for its eight closest meanings and their cosine distances, including matches on other continents. Map distances approximate those relationships.",
     "Choose Orthographic islands in Settings to group words by written kanji and kana sequences. Select an island to see its shared spelling and examples.",
     "Proficiency colors nearby Beginner words blue and Master words red. Select land for the local mean stage and the share at each stage. Past dates use stages from the latest Bunpro import.",

@@ -8,8 +8,8 @@ export function bindHistorySlider(slider,pause,seek) {
     frame=0;
   }
   function hover(event) {
-    if (slider.disabled || event.buttons || !hoverDevice.matches ||
-        (event.pointerType!=="mouse" && event.pointerType!=="pen")) return;
+    if (slider.disabled || event.buttons ||
+        (event.pointerType!=="mouse" && !(event.pointerType==="pen" && hoverDevice.matches))) return;
     pause();
     const {left,width}=slider.getBoundingClientRect();
     const thumb=parseFloat(getComputedStyle(slider).getPropertyValue("--history-thumb"));

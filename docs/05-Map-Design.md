@@ -15,7 +15,7 @@ The map mode selector and **2D / Globe** buttons work independently.
 | **Terrain** | Shorelines and green elevation bands. Each studied word contributes one hill at its position in the selected geography. |
 | **Proficiency** | Blue through gold to red shows the local mean Bunpro stage, from Beginner (0) to Master (4). Each dot shows its own stage. |
 | **JLPT difficulty** | Five shades of purple show the most common nearby level, light N5 to dark N1. Stripes indicate a tie for the largest share. Each dot shows the word’s own tag. |
-| **History** | Replay the starting collection and each recorded first-study date. Amber marks land that crossed the waterline since the preceding date. |
+| **History** | Hover or tap along the timeline to see that date’s map. Dot size shows how many words you added that day. Diamonds mark vocabulary and island milestones. The **Milestones** menu jumps to those dates. Amber on the map marks land that crossed the waterline since the preceding date. |
 | **2D** | Scroll sideways or use Shift + wheel to circle the world in either direction at any zoom. After a full lap, the same islands and vocabulary come back into view. You can also drag with a mouse or one finger, or focus the map and use the arrow keys. Dragging from a label pans, and tapping it opens its notes. **Fit world** returns to the starting view. |
 | **Globe** | A rotating sphere with ocean, shorelines and raised terrain. Drag horizontally or vertically to turn it. The curved arrows rotate east and west. Focus the map and use the keyboard arrows to turn toward either pole. Zoom to read headwords. A search result turns its location toward you. |
 
