@@ -28,7 +28,8 @@
       <div id="plane"><div id="marks"></div></div>
       <div id="word-labels"></div>
       <div class="map-tools map-furniture">
-        <label><span class="sr">Map mode</span><select id="color-mode"><option value="terrain">Terrain</option><option value="proficiency">Proficiency</option><option value="jlpt">JLPT difficulty</option><option value="history">History</option></select></label>
+        <label><span class="sr">Map color</span><select id="color-mode"><option value="terrain">Terrain</option><option value="proficiency">Proficiency</option><option value="jlpt">JLPT difficulty</option></select></label>
+        <div class="dimensions"><button id="history-toggle" type="button" aria-pressed="false" title="Show the study history timeline">History</button></div>
         <div class="dimensions" role="group" aria-label="Terrain view"><button id="flat-view" aria-pressed="true">2D</button><button id="relief-view" aria-pressed="false" title="3D globe">Globe</button></div>
       </div>
       <div class="compass map-furniture" aria-hidden="true"><span>N</span><i></i></div>
@@ -52,7 +53,7 @@
             <input id="history-scrub" type="range" min="0" max="0" value="0" step="1" aria-label="History date" aria-describedby="history-change">
           </div>
         </div>
-        <div id="history-callout"><strong id="history-callout-date" aria-hidden="true"></strong><p id="history-change"></p></div>
+        <div id="history-callout"><strong id="history-callout-date" aria-hidden="true"></strong><p id="history-change"></p><small id="history-stage-note" hidden>Stages are from the latest import, so past dates use the stage each word has now.</small></div>
       </section>
       <aside id="inspector" class="inspector map-furniture" aria-label="Field notes" hidden>
         <div class="strip"><h2>Field notes</h2><button id="close-notes" aria-label="Close field notes">×</button></div>

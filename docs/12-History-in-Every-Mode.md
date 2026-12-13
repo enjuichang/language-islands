@@ -85,3 +85,11 @@ During playback a date step at 4× arrives every ~310 ms (`1250 / speed` in `sch
 - Repeat on the globe, including island replay and the longitude seam on Semantic continents.
 - Keyboard: Tab reaches the toggle, Space flips it, and the ruler shortcuts in doc 11 still work.
 - Update the "Enter History from each thematic map" check in doc 10, which assumes the old exclusive behavior. Extend `tests/map-views.test.mjs` with a state test showing that `themeMode` survives entering and leaving History.
+
+## Implementation notes
+
+- The state rules live in `site/map-mode.js` (`openHistory`, `closeHistory`, `chooseColor`, `readMapMode`, `legendState`) and are covered in `tests/map-views.test.mjs`.
+- With a theme active, `distributionMap(…, withField)` builds the terrain field from the same per-category kernels instead of running a separate `density()` pass. The result matches `density()` to within 1e-12.
+- The JLPT chart no longer calls `closePath()` on each shore triangle. On the few long single-color paths of the five-level map, it was the largest cost of a step.
+- Measured in headless Chromium on the Bunpro atlas (1,614 words, Semantic continents), stepping 15 dates from the start. Median and maximum per step: Terrain 136 / 159 ms, JLPT 114 / 151 ms, Proficiency 122 / 176 ms. Before these changes, JLPT took 236 / 443 ms. A themed step now costs about the same as a terrain step, so changing the color map does not pause playback and the incremental or worker approaches are not needed yet. The phone measurement is still to do.
+- A deuteranopia and protanopia simulation (Machado matrices) of the hatch at 3 grid cells with a 0.9-cell line keeps the stripes visible over the Expert and Master colors.

@@ -143,7 +143,8 @@ export function drawGlobe(canvas,mesh,material,view,frame,viewport) {
           const q=f*slopeScale;
           const coast=.74+.26*Math.min(1,f/shoreWidth);
           const shade=(.69+.39*day+.08*Math.min(0,L))*coast,tint=rim*12;
-          if (theme && !newLand?.[id]) {
+          const fresh=newLand?.[id];
+          if (theme && (!fresh || theme.mode==="proficiency")) {
             const smooth=theme.mode==="proficiency" && theme.value[id]>=0 && nearest===id;
             const top=4*(gy*width+gx),bottom=top+4*width,dx=sx-gx,dy=sy-gy;
             const sum=sx+sy;
@@ -155,10 +156,12 @@ export function drawGlobe(canvas,mesh,material,view,frame,viewport) {
                 const south=(1-dx)*theme.tint[bottom+channel]+dx*theme.tint[bottom+4+channel];
                 base=(1-dy)*north+dy*south;
               }
+              // Keep the stage visible beneath new land.
+              if (fresh) base=.45*base+.55*historyColor[channel];
               data[j+channel]=base*shade+tint;
             }
           } else {
-            const color=newLand?.[id]?historyColor:defaultPalette[Math.min(defaultPalette.length-1,Math.round(q*512))];
+            const color=fresh?historyColor:defaultPalette[Math.min(defaultPalette.length-1,Math.round(q*512))];
             data[j]=color[0]*shade+tint;data[j+1]=color[1]*shade+tint;data[j+2]=color[2]*shade+tint;
           }
         }

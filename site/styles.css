@@ -262,6 +262,10 @@ main:has(#atlas:not([hidden])){min-height:0;flex:1;display:flex;flex-direction:c
 #history-change{font:.8rem/1.35 var(--sans);margin-top:2px}
 @media(forced-colors:active){.history-stop:before,.activity-key:before,.milestone-key:before,.history-tick,#history-cursor{forced-color-adjust:none;background:CanvasText!important}.history-stop.milestone:before{outline-color:Highlight}}
 #history-key:before{content:"";display:inline-block;width:.8rem;height:.55rem;margin-right:.4rem;background:#efa853;border:1px solid #895125}
+.swatch.new-land:before{border-color:#895125}
+.swatch.new-land.hatched:before{background:repeating-linear-gradient(135deg,#efa853 0 1.5px,transparent 1.5px 3.5px),#f0cc83;border:1.5px solid #efa853}
+#history-stage-note{display:block;margin-top:4px;font:.72rem/1.3 var(--sans);color:#5b4a3c}
+#history-stage-note[hidden]{display:none}
 .replay-island{margin-top:.7rem;font-size:.86rem}
 .ocean .continent-place,.bunpro-map .continent-place{padding:4px 9px;background:#fbf7e8e8;border:1px solid #8c9e8c;border-radius:4px;box-shadow:0 2px 5px #284e4026}
 .ocean .continent-place strong{font:600 1.02rem var(--serif);letter-spacing:.12em}

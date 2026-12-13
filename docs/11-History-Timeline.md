@@ -1,6 +1,6 @@
 # 11 · History timeline
 
-Choose **History** to open the calendar across the bottom of the atlas, or open the atlas with `?mode=history` to start on the latest study date. Hover over a date to see the 2D map or globe as it stood that day. The coral line follows the selected date. Moving onto the map keeps the snapshot open for inspection.
+Turn on **History** beside the 2D and Globe buttons to open the calendar across the bottom of the atlas, or open the atlas with `?mode=history` to start on the latest study date. History is a layer over the chosen color map: Terrain, Proficiency or JLPT difficulty. Add `&color=proficiency` or `&color=jlpt` to open it over a thematic map. Hover over a date to see the 2D map or globe as it stood that day. The coral line follows the selected date. Moving onto the map keeps the snapshot open for inspection.
 
 ## Reading the ruler
 
@@ -11,7 +11,7 @@ Choose **History** to open the calendar across the bottom of the atlas, or open 
 
 ## Navigation
 
-Tap or drag on a touchscreen. With the ruler focused, the arrow keys move by calendar day, Home opens the starting collection, and End opens the final date. Previous, Next and Play visit recorded study stops. Hovering pauses playback, and Play continues from the displayed snapshot. Leaving History restores the pre-replay date. In Settings, **Explore this date on the map** opens the selected date in History.
+Tap or drag on a touchscreen. With the ruler focused, the arrow keys move by calendar day, Home opens the starting collection, and End opens the final date. Previous, Next and Play visit recorded study stops. Hovering pauses playback, and Play continues from the displayed snapshot. Turning History off restores the pre-replay date and keeps the color map. Changing the color map while History is open keeps the date, scope, cursor and playback. In Settings, **Explore this date on the map** opens the selected date in History over the current color map.
 
 The native range, ticks, dots and cursor share a UTC day scale. Movement within a gap reuses the same terrain. The coast milestone worker compares both shores at the selected study date’s coordinates. [Calendar scale](../site/history-calendar.js) · [Pointer input](../site/history-slider.js) · [Milestone calculation](../site/history-events.js)
 
