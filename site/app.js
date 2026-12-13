@@ -41,7 +41,9 @@ function readCollection() {
 let personal=[], storageAvailable=true;
 try { personal=readCollection(); }
 catch { storageAvailable=false; $("notice").textContent="Your saved collection could not be read. The sample atlas is available."; }
-let collection="sample", view="atlas", date="", dates=[], waterline=1.8;
+const defaultWaterline=type=>type==="bunpro"?2.60:1.80;
+const sessionWaterlines=new Map();
+let collection="sample", view="atlas", date="", dates=[], waterline=defaultWaterline(collection);
 let active=[], field, land, visibleTopics=[], selected=null, selectedIsland=0;
 let bunpro=null, regions=[], indexLimit=80;
 let heat=false, tilted=false, climate=null, hydrology=null, surface=null, flatChart=null;
@@ -120,6 +122,11 @@ function setCollection(type, latest=true, nextGeography=null) {
   pauseReplay();
   replay=continuingHistory?{scope:null,returnDate:continuingHistory.returnDate,timer:0}:null;
   const same=collection===type;
+  if (!same) {
+    sessionWaterlines.set(collection,waterline);
+    waterline=sessionWaterlines.get(type)??defaultWaterline(type);
+    hydrology=null;
+  }
   const legacyKey="kotoba-islands/geography/"+type;
   const prefKey=type==="bunpro"?legacyKey+"/v2":legacyKey;
   let preference;
@@ -183,6 +190,7 @@ function refreshTerrain() {
   const topicCount=continental?new Set(active.map(w=>w.continent)).size+" continents · ":orthographic?"spelling map · ":collection==="bunpro"?"":visibleTopics.length+(visibleTopics.length===1?" topic · ":" topics · ");
   $("map-totals").textContent=active.length.toLocaleString()+(active.length===1?" word · ":" words · ")+topicCount+land.count+(land.count===1?" island":" islands");
   $("area").textContent=collection==="bunpro" ? active.filter(w=>land.ids[cell(w)]).length.toLocaleString()+" words on land" : land.area.toFixed(2)+" h² of land";
+  $("water").value=waterline;
   $("water-value").textContent=waterline.toFixed(2);
   $("empty-map").hidden=active.length!==0 || Boolean(replay);
   if (view==="index") renderIndex();
@@ -715,7 +723,7 @@ $("collection").onchange=()=>setCollection($("collection").value);
 $("geography").onchange=()=>setCollection(collection,false,$("geography").value);
 $("climate-scale").onchange=()=>{continentClimate=$("climate-scale").value;climate=null;renderSurface();renderDetail();renderMarks();};
 $("water").oninput=()=>{waterline=Number($("water").value);hydrology=null;refreshTerrain();};
-$("reset").onclick=()=>{$("water").value="1.8";waterline=1.8;hydrology=null;refreshTerrain();};
+$("reset").onclick=()=>{waterline=defaultWaterline(collection);hydrology=null;refreshTerrain();};
 $("nav-map").onclick=$("return-map").onclick=()=>go("atlas");
 $("nav-settings").onclick=()=>go("settings");
 $("nav-words").onclick=()=>go("index");

@@ -13,7 +13,12 @@ const sinLon=Array.from({length:width},(_,i)=>Math.sin(longitude(i/scale)));
 // Radial elevation and its normal are independent of the viewing direction.
 export function globeMesh(field,waterline,slopeScale,spherical=false) {
   const count=field.length;
-  const radii=Float32Array.from(field,v=>1+.050*Math.log1p(Math.max(0,v-waterline)*slopeScale));
+  const radii=Float32Array.from(field,v=>{
+    const height=Math.log1p(Math.max(0,v-waterline)*slopeScale);
+    // Vertical exaggeration rises smoothly from 1 at the coast toward 1.8 on summits.
+    return 1+.05*height*(1+.8*height/(1+height));
+  });
+  const maxRadius=radii.reduce((highest,r)=>Math.max(highest,r),1);
   const east=new Float32Array(count),south=new Float32Array(count),normal=new Float32Array(count);
   for (let i=0;i<count;i++) {
     const x=i%width,y=Math.floor(i/width);
@@ -23,7 +28,7 @@ export function globeMesh(field,waterline,slopeScale,spherical=false) {
     south[i]=dy*(height-1)/(2*Math.PI*radii[i]);
     normal[i]=1/Math.hypot(1,east[i],south[i]);
   }
-  return {field,waterline,slopeScale,radii,east,south,normal};
+  return {field,waterline,slopeScale,radii,maxRadius,east,south,normal};
 }
 
 const buffersByCanvas=new WeakMap();
@@ -45,7 +50,7 @@ function frameBuffers(canvas,ctx) {
   return buffers;
 }
 const historyColor=[239,168,83];
-const defaultPalette=Array.from({length:1025},(_,i)=>{
+const defaultPalette=Array.from({length:Math.ceil(terraces.at(-1)*512)+1},(_,i)=>{
   let k=0;while (k<terraces.length && i/512>=terraces[k]) k++;
   return terrainColors[6+k];
 });
@@ -56,7 +61,7 @@ export function drawGlobe(canvas,mesh,material,view,frame,viewport) {
   const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
   viewport??={w,h};frame??={...viewport,left:0,top:0,zoom:1};
   const rx=w/viewport.w,ry=h/viewport.h,mid=screenPoint({x:7,y:4.5},frame);
-  const radius=.43*Math.min(frame.w,frame.h)*frame.zoom;
+  const radius=Math.min(.43,.495/mesh.maxRadius)*Math.min(frame.w,frame.h)*frame.zoom;
   const mx=mid.x*rx,my=mid.y*ry,rxWorld=radius*rx,ryWorld=radius*ry;
   const lon=longitude(view.x),lat=latitude(view.y);
   const cl=Math.cos(lon),sl=Math.sin(lon),cp=Math.cos(lat),sp=Math.sin(lat);
@@ -145,7 +150,7 @@ export function drawGlobe(canvas,mesh,material,view,frame,viewport) {
               data[j+channel]=base*vegetation*shade+tint;
             }
           } else {
-            const color=newLand?.[id]?historyColor:defaultPalette[Math.min(1024,Math.round(q*512))];
+            const color=newLand?.[id]?historyColor:defaultPalette[Math.min(defaultPalette.length-1,Math.round(q*512))];
             data[j]=color[0]*shade+tint;data[j+1]=color[1]*shade+tint;data[j+2]=color[2]*shade+tint;
           }
         }

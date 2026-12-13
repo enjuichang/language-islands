@@ -63,7 +63,7 @@ h1{font-size:clamp(2.6rem,4.1vw,4.25rem);line-height:1.06;letter-spacing:-.055em
 .map-caption{padding:.62rem 1.1rem;border-top:1px solid #a3b1a2}
 .legend{display:flex;align-items:center;gap:.45rem}
 .legend i{height:9px;width:16px;background:#b5d5cb;border:1px solid #698579;border-radius:2px}
-.legend i:nth-of-type(2){background:#e8ce95;margin-left:5px}.legend i:nth-of-type(3){background:#659073;margin-left:5px}
+.legend i:nth-of-type(2){background:#e8ce95;margin-left:5px}.legend i:nth-of-type(3){background:#c5c7b7;margin-left:5px}
 .inspector{display:flex;flex-direction:column}
 #word-detail{padding:1.2rem clamp(1rem,1.7vw,1.9rem);flex:1}
 .detail-head{display:flex;align-items:center;justify-content:space-between}

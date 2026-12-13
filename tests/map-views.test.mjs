@@ -116,6 +116,19 @@ test("spherical coasts, heat, wind and island history cross the same longitude s
   assert.ok(pole.slice(0,width).every(v=>Math.abs(1-v)<1e-9));
 });
 
+test("the raised waterline submerges low ground and gives the tallest peaks more relief",()=>{
+  const field=new Float64Array(width*height);
+  field.set([1.8,2.5,2.6,3,10,33.6]);
+  const mesh=globeMesh(field,2.6,.2);
+  assert.deepEqual([...mesh.radii.slice(0,3)],[1,1,1]);
+  const previousHeight=density=>.05*Math.log1p((density-1.8)*.2);
+  const heightAt=i=>mesh.radii[i]-1;
+  assert.ok(heightAt(3)>0 && heightAt(3)<previousHeight(3));
+  assert.ok(heightAt(4)>previousHeight(10));
+  assert.ok(heightAt(5)>1.5*previousHeight(33.6));
+  assert.equal(mesh.maxRadius,mesh.radii[5]);
+});
+
 test("a globe hides its far side and picks the same geography after rotation and resize",()=>{
   const summit={x:7,y:4.5},field=density([summit,summit,summit],.3);
   const mesh=globeMesh(field,1.8,1);
