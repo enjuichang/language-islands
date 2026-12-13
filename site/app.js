@@ -488,7 +488,7 @@ function renderZoomLabels() {
     const sub=placeSubtitle(group);
     return Math.max(measure(group.ja),sub?measure(sub.text,orthographic?"ja":sub.lang)*.87:0);
   },preferred);
-  for (const {group,anchor,l,r,t} of groups) {
+  for (const {group,anchor,l,r,t:top} of groups) {
     const node=button("",event=>{
       if (orthographic) exploreSpelling(group.id,anchor);
       else selectSubtopic(group,anchor);
@@ -499,17 +499,17 @@ function renderZoomLabels() {
     node.setAttribute("aria-label",orthographic?t("explore.spelling",{name:group.ja}):t("explore.subtopic",{name:placeName(group)}));
     if (group===preferred) node.setAttribute("aria-current","location");
     node.title=[group.continent && placeName(group.continent),group.ja,...(locale==="zh-Hant"?[group.zh,group.en]:[group.en,group.zh])].filter(Boolean).join(" · ");
-    node.style.left=l+"px";node.style.top=t+"px";node.style.width=(r-l)+"px";
+    node.style.left=l+"px";node.style.top=top+"px";node.style.width=(r-l)+"px";
     layer.append(node);
   }
   const words=active.filter(w=>(w!==selected || $("inspector").hidden || selectedIsland || selectedGroup) && (!level || w.jlpt===level));
   const labels=wordLabels(words,pointOf,shownFrame,viewport,occupied,s=>measure(s),groups.length>0);
-  for (const {word,l,r,t} of labels) {
+  for (const {word,l,r,t:top} of labels) {
     const node=language(button(word.word,event=>{
       selectWord(word);
       if (!event.detail) $("close-notes").focus();
     },"word-label"),"ja");
-    node.style.left=l+"px";node.style.top=t+"px";node.style.width=(r-l)+"px";
+    node.style.left=l+"px";node.style.top=top+"px";node.style.width=(r-l)+"px";
     if (themeMode) node.style.setProperty("--label-edge",markerColor(word,themeMode));
     node.title=[word.word,word.reading,leadGloss(word).text,themeMode==="jlpt"?word.jlpt && levelName(word.jlpt):stageName(word)].filter(Boolean).join(" · ");
     layer.append(node);

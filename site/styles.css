@@ -303,3 +303,5 @@ main:has(#atlas:not([hidden])){min-height:0;flex:1;display:flex;flex-direction:c
 /* CJK has no true italic, and tight tracking makes characters collide. */
 :is(h1,h2,h3,.brand,.instrument-title h2):is(:lang(ja),:lang(zh)){letter-spacing:normal}
 .ocean :is(.place,.continent-place) small:is(:lang(ja),:lang(zh)){font-style:normal}
+#history-player #history-milestones:lang(ja){width:116px}
+@media(max-width:440px){.mast-inner .language-switch{display:none}}

@@ -55,6 +55,14 @@ test("no new hard-coded English reaches the page from scripts", () => {
   assert.deepEqual(offenders, []);
 });
 
+test("scripts that translate never shadow t with a local name", () => {
+  for (const [name, source] of Object.entries(scripts)) {
+    if (!/import \{[^}]*\bt\b[^}]*\} from "\.\/i18n\.js"/.test(source)) continue;
+    const shadows = source.match(/(?:const|let|var)\s+t\b|[{,]\s*t\s*[,}](?=[^;\n]*\bof\b|[^;\n]*=)|\(\s*t\s*[,)]|\bt\s*=>/g) ?? [];
+    assert.deepEqual(shadows, [], name);
+  }
+});
+
 test("the language comes from the path, then ?lang, then the saved choice, then the browser", () => {
   assert.equal(chooseLocale({pathname: "/zh-hant/", search: "?lang=ja", saved: "en"}), "zh-Hant");
   assert.equal(chooseLocale({pathname: "/islands/ja/index.html"}), "ja");

@@ -60,7 +60,7 @@ export default {
 
   "island.openWater": "開闊水域",
   "island.generic": "島嶼",
-  "explore.continent": "探索{name}大陸",
+  "explore.continent": "探索大陸：{name}",
   "explore.island": "探索{name}島",
   "explore.subtopic": "探索子主題：{name}",
   "explore.spelling": "探索字形島：{name}",
@@ -75,7 +75,7 @@ export default {
   "notes.subtopic": "子主題",
   "notes.subtopics": "子主題",
   "notes.continent": "大陸",
-  "notes.continentLink": "{name}大陸",
+  "notes.continentLink": "大陸：{name}",
   "notes.islands": "島嶼",
   "notes.connectedLand": "相連的陸地",
   "notes.studiedWords": "已學 {n} 個單字",
