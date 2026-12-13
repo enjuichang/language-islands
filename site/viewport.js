@@ -7,6 +7,13 @@ export function wrapWorldX(x) {
   const remainder=x%worldWidth;
   return remainder<0?remainder+worldWidth:Math.abs(remainder);
 }
+// Clamp the vertical center so the map's top and bottom edges never move inside
+// the viewport. A map shorter than the viewport stays centered.
+export function clampY(y,viewportHeight,mapHeight,zoom) {
+  const visible=9*viewportHeight/(mapHeight*zoom);
+  if (!(visible<9)) return 4.5;
+  return Math.max(visible/2,Math.min(9-visible/2,y));
+}
 // Place the single interactive marker on the copy closest to the viewport center.
 export function nearestWorldX(x,center) {
   return x+worldWidth*Math.round((center-x)/worldWidth);

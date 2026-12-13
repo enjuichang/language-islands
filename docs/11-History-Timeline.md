@@ -1,6 +1,6 @@
 # 11 · History timeline
 
-Choose **History** to open the calendar across the bottom of the atlas, or open the atlas with `?mode=history` to start on the latest study date. Hover over a date to see the 2D map or globe as it stood that day. The coral line follows the selected date. Moving onto the map keeps the snapshot open for inspection.
+Choose **History** to open the calendar across the bottom of the atlas, or open the atlas with `?mode=history` to start on the latest study date. Hover over a date to see the flat map or globe as it stood that day. The coral line follows the selected date. Moving onto the map keeps the snapshot open for inspection.
 
 ## Reading the ruler
 

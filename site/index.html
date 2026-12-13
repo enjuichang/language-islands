@@ -24,7 +24,7 @@
 <main id="main">
   <div id="notice" role="status"></div>
   <section id="atlas" aria-label="Vocabulary atlas" data-i18n-attr="aria-label:atlas.label">
-    <div class="ocean" id="ocean" role="group" tabindex="0" aria-label="Vocabulary island map. Drag or use arrow keys to pan the 2D chart or turn the globe. Zoom in to explore subtopics and words." data-i18n-attr="aria-label:atlas.map">
+    <div class="ocean" id="ocean" role="group" tabindex="0" aria-label="Vocabulary island map. Drag or use arrow keys to pan the flat map or turn the globe. Zoom in to explore subtopics and words." data-i18n-attr="aria-label:atlas.map">
       <canvas id="terrain" aria-hidden="true"></canvas>
       <canvas id="relief" aria-hidden="true" hidden></canvas>
       <canvas id="previous-surface" aria-hidden="true" hidden></canvas>
@@ -33,7 +33,7 @@
       <div id="word-labels"></div>
       <div class="map-tools map-furniture">
         <label><span class="sr" data-i18n="mode.label">Map mode</span><select id="color-mode"><option value="terrain" data-i18n="mode.terrain">Terrain</option><option value="proficiency" data-i18n="mode.proficiency">Proficiency</option><option value="jlpt" data-i18n="mode.jlpt">JLPT difficulty</option><option value="history" data-i18n="mode.history">History</option></select></label>
-        <div class="dimensions" role="group" aria-label="Terrain view" data-i18n-attr="aria-label:projection.label"><button id="flat-view" aria-pressed="true" data-i18n="projection.flat">2D</button><button id="relief-view" aria-pressed="false" title="3D globe" data-i18n="projection.globe" data-i18n-attr="title:projection.globe.title">Globe</button></div>
+        <div class="dimensions" role="group" aria-label="Terrain view" data-i18n-attr="aria-label:projection.label"><button id="flat-view" aria-pressed="true" title="Flat map" data-i18n="projection.flat" data-i18n-attr="title:projection.flat.title">Flat</button><button id="relief-view" aria-pressed="false" title="3D globe" data-i18n="projection.globe" data-i18n-attr="title:projection.globe.title">Globe</button></div>
       </div>
       <div class="compass map-furniture" aria-hidden="true"><span data-i18n="compass.north">N</span><i></i></div>
       <div class="map-controls map-furniture"><button id="zoom-in" aria-label="Zoom in" data-i18n-attr="aria-label:controls.zoomIn">+</button><button id="zoom-out" aria-label="Zoom out" data-i18n-attr="aria-label:controls.zoomOut">−</button><button id="fit" aria-label="Fit world" title="Fit world" data-i18n-attr="aria-label:controls.fit;title:controls.fit">⛶</button><button id="turn-left" aria-label="Rotate left" title="Rotate left" data-i18n-attr="aria-label:controls.rotateLeft;title:controls.rotateLeft" hidden>↶</button><button id="turn-right" aria-label="Rotate right" title="Rotate right" data-i18n-attr="aria-label:controls.rotateRight;title:controls.rotateRight" hidden>↷</button></div>
