@@ -17,7 +17,7 @@ function setup(t) {
     t.after(()=>{if (previous) Object.defineProperty(globalThis,name,previous);else delete globalThis[name];});
   }
   // Thumb centers are at x=29 and x=329. Four sample snapshots have three intervals.
-  const slider={max:"3",valueAsNumber:0,disabled:false,getBoundingClientRect:()=>({left:20,width:318})};
+  const slider={max:"3",valueAsNumber:0,disabled:false,focus(){},setPointerCapture(){},getBoundingClientRect:()=>({left:20,width:318})};
   const cancel=bindHistorySlider(slider,()=>pauses++,index=>{seeks.push(index);slider.valueAsNumber=index;});
   const move=(clientX,options={})=>slider.onpointermove({clientX,pointerType:"mouse",buttons:0,...options});
   const paint=()=>{const queued=[...frames.values()];frames.clear();for (const callback of queued) callback();};
@@ -40,7 +40,8 @@ test("native input and scope changes supersede hover, including on shorter islan
   const h=setup(t);
   h.move(330);h.slider.onkeydown({key:"End"});h.slider.valueAsNumber=3;h.slider.oninput();h.paint();
   assert.deepEqual(h.seeks,[3]);
-  h.move(29);h.slider.onpointerdown();h.slider.valueAsNumber=1;h.slider.oninput();h.paint();
+  h.move(29);h.slider.onpointerdown({clientX:129,button:0,pointerId:1,preventDefault(){}});
+  h.slider.onpointerup({clientX:129,pointerId:1});h.paint();
   assert.deepEqual(h.seeks,[3,1]);
   h.move(329);h.cancel();h.slider.max="1";h.slider.valueAsNumber=0;h.paint();
   assert.deepEqual(h.seeks,[3,1]);h.move(179,{pointerType:"pen"});h.paint();

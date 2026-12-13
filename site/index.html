@@ -35,18 +35,24 @@
       <div class="map-controls map-furniture"><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-out" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit world" title="Fit world">⛶</button><button id="turn-left" aria-label="Rotate left" title="Rotate left" hidden>↶</button><button id="turn-right" aria-label="Rotate right" title="Rotate right" hidden>↷</button></div>
       <div class="map-key map-furniture"><span id="terrain-key" class="legend"><i></i> Sea <i></i> Shore <i></i> Peak</span><div id="theme-key" hidden><strong id="theme-title"></strong><div id="theme-scale"></div><div id="theme-special"></div><small id="historical-stage" hidden>Stages from latest import</small></div><span id="history-key" hidden>New land</span></div>
       <section id="history-player" class="map-furniture" aria-label="Island history" hidden>
-        <div class="replay-heading"><span id="history-scope">World history</span><button id="whole-history" hidden>Show world</button><span class="activity-key">Words added per study day</span></div>
-        <div class="replay-summary"><strong id="history-date"></strong><span id="history-totals"></span></div>
-        <p id="history-change"></p>
-        <div class="replay-controls">
-          <button id="history-prev" aria-label="Previous study date">‹</button><button id="history-play">Play</button><button id="history-next" aria-label="Next study date">›</button>
-          <label class="milestone-key"><select id="history-milestones" aria-label="Jump to a milestone"><option value="">Milestones</option></select></label>
-          <select id="history-speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+        <div class="history-toolbar">
+          <div class="replay-heading"><span id="history-scope">World history</span><button id="whole-history" hidden>Show world</button></div>
+          <div class="replay-summary"><strong id="history-date"></strong><span id="history-totals"></span></div>
+          <div class="replay-controls">
+            <span class="activity-key">Study days</span>
+            <label class="milestone-key"><select id="history-milestones" aria-label="Jump to a milestone"><option value="">Milestones</option></select></label>
+            <button id="history-prev" aria-label="Previous study date">‹</button><button id="history-play">Play</button><button id="history-next" aria-label="Next study date">›</button>
+            <select id="history-speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+          </div>
         </div>
-        <div class="history-chart">
-          <div id="history-marks" aria-hidden="true"></div>
-          <input id="history-scrub" type="range" min="0" max="0" value="0" step="1" aria-label="History date" aria-describedby="history-change">
+        <div class="history-ruler">
+          <button id="history-start" aria-label="Show starting collection">Start</button>
+          <div class="history-chart" id="history-chart">
+            <div class="history-ink" aria-hidden="true"><div id="history-ticks"></div><div id="history-marks"></div><i id="history-cursor" hidden></i></div>
+            <input id="history-scrub" type="range" min="0" max="0" value="0" step="1" aria-label="History date" aria-describedby="history-change">
+          </div>
         </div>
+        <div id="history-callout"><strong id="history-callout-date" aria-hidden="true"></strong><p id="history-change"></p></div>
       </section>
       <aside id="inspector" class="inspector map-furniture" aria-label="Field notes" hidden>
         <div class="strip"><h2>Field notes</h2><button id="close-notes" aria-label="Close field notes">×</button></div>

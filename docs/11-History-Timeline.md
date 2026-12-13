@@ -1,27 +1,22 @@
-# 11 · Hover to scrub History
+# 11 · History timeline
 
-In **History**, hover over a dot, diamond or space between them to see the map at the nearest recorded study date. Move onto the map to inspect that snapshot. From **Settings → Study timeline**, choose **Explore this date on the map** to open History at the selected date.
+Choose **History** to open the calendar across the bottom of the atlas, or open the atlas with `?mode=history` to start on the latest study date. Hover over a date to see the 2D map or globe as it stood that day. The coral line follows the selected date. Moving onto the map keeps the snapshot open for inspection.
 
-## Interaction
+## Reading the ruler
 
-- The left end selects **Starting collection**, including undated words. Each following stop is one recorded study date in the active replay, with equal spacing even across calendar gaps. The right end selects the final snapshot. **Replay this island** uses that island’s shorter date list.
-- Hovering over the track pauses playback. The thumb, displayed date, word and island counts, and amber new land all follow the selected stop. Leaving the track keeps that date selected. Pressing **Play** continues from there, and **Replay** at the final stop starts over.
-- Touch users can tap or drag the same slider. Keyboard users can focus it, step one date with the arrow keys, or use Home and End to reach either end. The existing Previous and Next buttons provide precise steps for crowded histories.
-- Each green dot represents one day of newly studied vocabulary. Larger dots mean more words, and the selected date shows the exact count. Undated words contribute to the starting total. In an island replay, counts cover words inside the selected footprint. A nearby study can change its coast on a day with zero additions inside it.
-- Amber diamonds mark the first dated addition, the earliest busiest day with two or more additions, and the dates the running total reaches 10, 25, 50, 100, 250 and each subsequent multiple of 500 words. Thresholds already passed in the starting collection stay undated. The first newly emerged island and first island join also get diamonds, using the current geography and waterline. Several milestones on one date share a diamond. The **Milestones** menu lists them by date and jumps directly to the corresponding map.
+- Calendar distance represents elapsed time. Major ticks label days, months or years according to the span and screen width. Shorter ticks divide the intervals. **Start** shows the undated starting collection.
+- A mint dot marks a study day. Its size increases with the number of new words. Hover over the dot for the exact count. In a gap, the map shows the most recent vocabulary studied by that date and the readout shows zero new words. Amber land appears on the study day when it emerged.
+- Gold-ringed dots mark the first dated addition, the earliest busiest day with at least two additions, and crossings of 10, 25, 50, 100, 250 and subsequent multiples of 500 words. First island emergence and first island join use the selected geography and waterline. A dot can have several milestones. The **Milestones** menu lists every milestone date, including dates that are close together on a narrow screen.
+- **Replay this island** uses the selected island’s time span and footprint. An addition outside its footprint can still raise ground inside it. Such a day can have a coastline milestone with zero words added inside the island.
 
-## Implementation
+## Navigation
 
-1. The native date slider spans the activity dots, track and diamonds in a single 56-pixel hit area. All markers use the same horizontal scale as the thumb. On phones, field notes sit above the player, with map controls and the legend below. [Player markup](../site/index.html) · [Responsive styles](../site/styles.css)
-2. Mouse and hovering pen positions snap to the nearest study stop between the two thumb centers. Touch and keyboard use the native range. Its accessible value is the displayed date. A history containing only the starting collection has a disabled slider. [Slider input](../site/history-slider.js)
-3. Hover pauses playback and clears the crossfade. The renderer uses the last requested stop each animation frame and skips the current date. A new control action, scope change or exit from History cancels pending hover work. [Replay and rendering](../site/app.js)
-4. Vocabulary counts are ready when the timeline opens. A worker checks the dated coastlines for first emergence and first join while the slider remains interactive. Changing the geography, scope or waterline discards the old results. [Milestone calculation](../site/history-events.js)
+Tap or drag on a touchscreen. With the ruler focused, the arrow keys move by calendar day, Home opens the starting collection, and End opens the final date. Previous, Next and Play visit recorded study stops. Hovering pauses playback, and Play continues from the displayed snapshot. Leaving History restores the pre-replay date. In Settings, **Explore this date on the map** opens the selected date in History.
 
-## Acceptance checks
+The native range, ticks, dots and cursor share a UTC day scale. Movement within a gap reuses the same terrain. The coast milestone worker compares both shores at the selected study date’s coordinates. [Calendar scale](../site/history-calendar.js) · [Pointer input](../site/history-slider.js) · [Milestone calculation](../site/history-events.js)
 
-The sample’s **December 5** stop shows **18 words and four islands** at waterline 1.80. One stop to the right, **December 10** shows **19 words and three islands**. 駅そば raises the land bridge between Rail and Meals. Hover and the step buttons produce the same coastline in both 2D and Globe.
+## Checks
 
-- In the sample atlas at waterline **1.80**, hover forward to the date 駅そば joins Rail and Meals, then back one stop. Compare the coast, date and totals with Previous and Next on both the flat map and globe.
-- Start playback, sweep quickly across several dates and leave the track. Verify the map settles on the last hovered date and stays there until Play. Repeat in island history, switch to **Show world**, then exit History and verify the pre-replay date returns.
-- Check both endpoints on a long Bunpro history and the disabled slider on an undated collection. At phone width, tap and drag without moving the map. With a keyboard, check focus, single-date steps, Home and End, and the announced date.
-- On the sample map at waterline 1.80, choose **Dec 10, 2026 · First island join** in the milestones menu. The same map and count appear when you hover over its diamond.
+- In the sample atlas at waterline 1.80, December 5 has 18 words and four islands. Hover over December 9 to see the same vocabulary and zero additions. Hover over the gold dot on December 10 to see 駅そば join Rail and Meals, bringing the totals to 19 words and three islands. Compare the milestone menu and playback on both projections.
+- In the Bunpro atlas, the December 21, 2024 dot shows 120 additions and 339 total words. Sweep over a gap, return to the dot, then open an island replay. Check that the dates, totals and highlights follow the active scope.
+- Resize the ruler from desktop to phone width, tap clustered dates, use the milestone menu, and check keyboard navigation and undated-only collections.

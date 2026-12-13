@@ -1,6 +1,7 @@
 import {bufferSize, sizeCanvas, motionPixels, settledPixels, screenPoint, worldPoint, nearestWorldX, wrapWorldX} from "./viewport.js";
 import {coastCell} from "./contours.js";
 import {bindHistorySlider} from "./history-slider.js";
+import {historyCalendar,calendarTicks} from "./history-calendar.js";
 import {studyHistory} from "./history-events.js";
 import {sample, reference, levels, topics} from "./reference.js";
 import {key, fold, placed, searchable, datesFor, atDate, prepare, preview, parseTable, toCsv, undoBatch} from "./collection.js";
@@ -246,6 +247,7 @@ function renderProjection(moving=false) {
   const size=bufferSize(viewport,dpr);
   sizeCanvas($("word-ink"),size);
   surface=null;
+  const newLand=replay && historySeries?.onStudyDate?growth.newLand:null;
   if (tilted) {
     if (continental && !globeOriented && selected?.continent) {
       faceWorldPoint(selected.continent);
@@ -254,10 +256,10 @@ function renderProjection(moving=false) {
     globe??=globeMesh(field,waterline,slopeScale(),continental);
     const canvas=$("relief");
     sizeCanvas(canvas,bufferSize(viewport,dpr,moving?movingBudget:settledPixels));
-    surface=drawGlobe(canvas,globe,{theme,newLand:replay?growth.newLand:null},facing,frame,viewport);
+    surface=drawGlobe(canvas,globe,{theme,newLand},facing,frame,viewport);
   } else {
     flatCenterX=worldPoint({x:viewport.w/2,y:0},frame).x;
-    flatChart??=chartTerrain(field,land,waterline,visibleTopics,slopeScale(),theme,replay?growth.newLand:null,continental);
+    flatChart??=chartTerrain(field,land,waterline,visibleTopics,slopeScale(),theme,newLand,continental);
     sizeCanvas($("terrain"),size);paint($("terrain"),flatChart,frame,viewport);
   }
   chart.present();
@@ -651,17 +653,19 @@ function updatePlayButton() {
   $("history-play").textContent=replay.timer?"Pause":atEnd && lastHistoryIndex()>0?"Replay":"Play";
 }
 function drawHistoryMarks() {
-  const {stops}=historySeries,marks=$("history-marks"),menu=$("history-milestones");
+  const {stops,calendar}=historySeries,marks=$("history-marks"),menu=$("history-milestones");
   const maximum=stops.reduce((n,stop)=>Math.max(n,stop.added),1);
+  historySeries.dots=[];
   marks.replaceChildren();menu.replaceChildren(new Option("Milestones",""));
   for (const [i,stop] of stops.entries()) {
     const mark=element("span",undefined,"history-stop");
-    mark.style.left=100*i/Math.max(1,stops.length-1)+"%";
-    if (stop.added) {
-      const fraction=Math.sqrt(stop.added/maximum);
-      mark.dataset.count=stop.added;
-      mark.style.setProperty("--size",3+9*fraction+"px");
-      mark.style.setProperty("--rise",5+10*fraction+"px");
+    mark.style.left=100*calendar.offsets[i]/Math.max(1,calendar.end)+"%";
+    const milestone=stop.milestones.length>0;
+    if (stop.added) mark.dataset.count=stop.added;
+    if (stop.added || milestone) {
+      const size=stop.added?4+7*Math.sqrt(stop.added/maximum):7;
+      mark.style.setProperty("--size",size+"px");
+      historySeries.dots.push({day:calendar.offsets[i],radius:size/2+(milestone?2:0),milestone});
     }
     if (stop.milestones.length) {
       mark.classList.add("milestone");
@@ -671,6 +675,30 @@ function drawHistoryMarks() {
   }
   menu.disabled=menu.options.length===1;
 }
+function drawHistoryTicks() {
+  if (!historySeries) return;
+  const host=$("history-ticks"),calendar=historySeries.calendar;
+  if (!calendar.end) {host.replaceChildren(element("span","No dated studies","no-history-dates"));return;}
+  const fragment=document.createDocumentFragment();
+  for (const {day,label} of calendarTicks(calendar,host.clientWidth)) {
+    const tick=element("span",undefined,"history-tick");
+    tick.style.left=100*day/calendar.end+"%";
+    if (label) {
+      tick.append(element("b",label));
+      if (day===calendar.end) tick.classList.add("end");
+      else if (day===1) tick.classList.add("first");
+    }
+    fragment.append(tick);
+  }
+  host.replaceChildren(fragment);
+}
+new ResizeObserver(()=>{if (historySeries) {drawHistoryTicks();positionHistoryCursor();}}).observe($("history-chart"));
+function positionHistoryCursor() {
+  const {cursor,calendar}=historySeries,ratio=cursor/Math.max(1,calendar.end),chart=$("history-chart");
+  $("history-cursor").hidden=!cursor;
+  $("history-cursor").style.left=100*ratio+"%";
+  $("history-player").style.setProperty("--callout-x",(chart.offsetLeft+ratio*chart.clientWidth)+"px");
+}
 function loadHistorySeries() {
   const stopsAt=replayDates();
   if (historySeries?.dates===stopsAt && historySeries.waterline===waterline) return;
@@ -679,9 +707,10 @@ function loadHistorySeries() {
   const words=(footprint || orthographic)?rows():sourceRows();
   const members=footprint?words.filter(w=>footprint[cell(w)]):words;
   const stops=studyHistory(members,stopsAt);
-  const series={dates:stopsAt,stops,waterline};
+  const calendar=historyCalendar(stopsAt);
+  const series={dates:stopsAt,stops,waterline,calendar,cursor:calendar.offsets[stopsAt.indexOf(date)]};
   historySeries=series;
-  drawHistoryMarks();
+  drawHistoryMarks();drawHistoryTicks();
   if (stops.length===1) return;
   const worker=new Worker(new URL("./history-worker.js",import.meta.url),{type:"module"});
   coastWorker=worker;
@@ -695,15 +724,22 @@ function loadHistorySeries() {
   worker.postMessage({words,dates:stopsAt,worldDates:dates,bandwidth:bandwidth(),waterline,continental,footprint});
 }
 function showHistoryActivity(index) {
-  const {added,total,milestones}=historySeries.stops[index];
+  const {stops,cursor,calendar}=historySeries,{added,total,milestones}=stops[index];
+  const onStudyDate=cursor===calendar.offsets[index];
+  historySeries.onStudyDate=onStudyDate;
   const amount=(n,s)=>n.toLocaleString()+" "+s+(n===1?"":"s");
   $("history-marks").querySelector(".current")?.classList.remove("current");
-  $("history-marks").children[index].classList.add("current");
+  if (onStudyDate) $("history-marks").children[index].classList.add("current");
+  $("history-date").textContent=$("history-callout-date").textContent=historyDate(calendar.dateAt(cursor));
   $("history-totals").textContent=amount(total,"word")+" · "+amount(growth.count,"island");
   const events=date?[amount(added,"new word")]:[lastHistoryIndex()?"Words without a first-study date":"No dated studies in this history"];
   if (growth.emerged) events.push(amount(growth.emerged,"island")+" emerged");
   if (growth.joins.length) events.push(amount(growth.joins.length,"join"));
-  $("history-change").textContent=events.concat(milestones).join(" · ");
+  $("history-change").textContent=onStudyDate?events.concat(milestones).join(" · "):"0 new words on this day";
+  $("history-scrub").max=calendar.end;$("history-scrub").value=cursor;
+  $("history-scrub").setAttribute("aria-valuetext",$("history-date").textContent);
+  $("history-start").setAttribute("aria-pressed",String(!cursor));
+  positionHistoryCursor();
 }
 function renderPlayer() {
   cancelHistoryHover();
@@ -717,13 +753,10 @@ function renderPlayer() {
   const {scope}=replay, index=replayDates().indexOf(date),end=lastHistoryIndex();
   $("history-scope").textContent=scope?scope.name+" · Island history":"World history";
   $("whole-history").hidden=!scope;
-  $("history-date").textContent=historyDate(date);
+  if (historySeries.calendar.snapshot(historySeries.cursor)!==index) historySeries.cursor=historySeries.calendar.offsets[index];
   showHistoryActivity(index);
   $("history-prev").disabled=index===0;$("history-next").disabled=index===end;
   $("history-play").disabled=$("history-scrub").disabled=$("history-speed").disabled=!end;
-  $("history-scrub").max=end;$("history-scrub").value=index;
-  $("history-scrub").style.setProperty("--played", (end?100*index/end:0)+"%");
-  $("history-scrub").setAttribute("aria-valuetext",$("history-date").textContent);
   updatePlayButton();
 }
 function enterHistory(scope=null,startDate="") {
@@ -760,10 +793,11 @@ function focusIslandHistory(id) {
   chart.center({x:(left+right)/2,y:(top+bottom)/2},Math.max(1,zoom));
   enterHistory(scope);
 }
-function showHistoryDate(index,animate=false) {
+function showHistoryDate(index,animate=false,day=historySeries.calendar.offsets[index]) {
   if (!replay || index<0 || index>lastHistoryIndex()) return;
   const transition=animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (transition) captureSurface();
+  historySeries.cursor=day;
   date=replayDates()[index];$("inspector").hidden=true;refreshField();
   if (transition) {
     const overlay=$("previous-surface");overlay.hidden=false;
@@ -786,10 +820,20 @@ $("history-play").onclick=()=>{
   scheduleDate();
 };
 function seekDate(index) {
-  pauseReplay();clearFade();
-  if (replay && replayDates()[index]!==date) showHistoryDate(index);
+  if (replay && index>=0 && index<=lastHistoryIndex()) seekCalendarDay(historySeries.calendar.offsets[index]);
 }
-$("history-prev").onclick=()=>seekDate(replayDates().indexOf(date)-1);
+function seekCalendarDay(day) {
+  pauseReplay();clearFade();
+  const series=historySeries;
+  if (!series || series.cursor===day) return;
+  const index=series.calendar.snapshot(day);
+  if (replayDates()[index]!==date) {showHistoryDate(index,false,day);return;}
+  const wasStudyDate=series.onStudyDate;
+  series.cursor=day;showHistoryActivity(index);
+  if (wasStudyDate!==series.onStudyDate) {flatChart=null;renderProjection();renderMarks();}
+}
+$("history-start").onclick=()=>seekDate(0);
+$("history-prev").onclick=()=>seekDate(replayDates().indexOf(date)-Number(historySeries.onStudyDate));
 $("history-next").onclick=()=>seekDate(replayDates().indexOf(date)+1);
 $("history-milestones").onchange=event=>{
   if (event.target.value==="") return;
@@ -798,7 +842,20 @@ $("history-milestones").onchange=event=>{
 const cancelHistoryHover=bindHistorySlider($("history-scrub"),()=>{
   if (replay?.timer) pauseReplay();
   if (fade) clearFade();
-},seekDate);
+},seekCalendarDay,(event,day,rect)=>{
+  // A dot and the calendar ticks beneath it share a date. Between dots,
+  // the lower ruler always allows exact day-by-day selection.
+  if (Math.abs(event.clientY-rect.top-13)>8) return Math.max(1,day);
+  const {dots,calendar}=historySeries,thumb=parseFloat(getComputedStyle($("history-scrub")).getPropertyValue("--history-thumb"));
+  let best=Infinity,hit=null;
+  for (const dot of dots) {
+    const x=rect.left+thumb/2+dot.day/calendar.end*(rect.width-thumb);
+    const distance=Math.hypot(event.clientX-x,event.clientY-rect.top-13);
+    if (distance>dot.radius || (hit?.milestone && !dot.milestone)) continue;
+    if (distance<best || (dot.milestone && !hit?.milestone)) {best=distance;hit=dot;}
+  }
+  return hit?.day??Math.max(1,day);
+});
 $("history-speed").onchange=()=>{cancelHistoryHover();if (replay.timer) {pauseReplay();scheduleDate();}};
 // A new interaction takes precedence over a hover frame that has yet to paint.
 $("ocean").addEventListener("pointerdown",cancelHistoryHover,true);
@@ -906,7 +963,7 @@ $("guide").onclick=()=>{
     "Step through the sample timeline to see 駅そば connect Rail and Meals. Raise the waterline to 2.30 to see them separate again. Select a marker for its meanings or a place name for all words on that island.",
     "The 2D chart wraps around the world at every zoom. Scroll sideways or use Shift + wheel to travel west or east for as many laps as you like. You can also drag the chart or focus it and use the arrow keys. Fit world returns to the starting view.",
     "Zoom in once to see named subtopics such as Food or Family. Select a subtopic to explore its studied words, or keep zooming for more Japanese headwords.",
-    "In History, hover over a dot to see that day’s map and vocabulary count, or tap or drag on a touchscreen. Larger dots mean more words added. Diamonds mark milestones such as reaching 100 words or the first island join. Choose Milestones to jump to one. Amber on the map marks new land. Choose Replay this island in field notes to follow one coastline.",
+    "In History, hover along the calendar at the bottom of the map, or tap or drag on a touchscreen. Each dot marks a study day. Larger dots mean more new words. Gold-ringed dots mark milestones such as reaching 100 words or the first island join. Between study days, the map shows the vocabulary you had by that date. Choose Replay this island in field notes to follow one coastline.",
     "Semantic continents group Bunpro words by their English definitions. Related groups pull closer across the globe. Select a word for its eight closest meanings and their cosine distances, including matches on other continents. Map distances approximate those relationships.",
     "Choose Orthographic islands in Settings to group words by written kanji and kana sequences. Select an island to see its shared spelling and examples.",
     "Proficiency colors nearby Beginner words blue and Master words red. Select land for the local mean stage and the share at each stage. Past dates use stages from the latest Bunpro import.",
@@ -1068,6 +1125,7 @@ async function start() {
   }
   if (!bunpro) $("notice").textContent="The Bunpro atlas could not be loaded. Other collections are available.";
   setCollection(bunpro?"bunpro":personal.length?"personal":"sample");
+  if (new URLSearchParams(location.search).get("mode")==="history") enterHistory(null,date);
   route();
 }
 start();
