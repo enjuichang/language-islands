@@ -1,6 +1,6 @@
 # Kotoba Islands · ことば諸島
 
-An interactive Japanese vocabulary atlas for `language-islands.ericenjuicha.ng`. Each studied word raises terrain around its meaning. Select a word to inspect its reading, English gloss, Traditional Chinese gloss and JLPT tag.
+Explore Eric’s 1,614 Japanese vocabulary entries on six semantic continents. Select a word for its reading, bilingual glosses, proficiency and closest meanings. [Open Kotoba Islands on GitHub Pages](https://enjuichang.github.io/language-islands/)
 
 ## Run locally
 
@@ -48,4 +48,4 @@ For the English dictionary context used by this local atlas, save the NLTK WordN
 
 ## Hosting
 
-The workflow follows the World Spirits Hub's GitHub Pages setup. It runs the tests, builds the atlas and deploys `dist/` on pushes to `main`. In the language-islands repository, select **Settings → Pages → GitHub Actions**, then set the custom domain to `language-islands.ericenjuicha.ng`. Add a DNS CNAME for `language-islands` pointing to the repository owner's Pages host, `enjuichang.github.io`. Verify the domain in Pages and enable HTTPS when the certificate is ready. The repository CNAME records the intended hostname. An Actions deployment also needs the domain saved in Pages settings. [GitHub custom domain setup](https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/managing-a-custom-domain-for-your-github-pages-site#configuring-a-subdomain)
+The site uses GitHub Actions as its Pages source. A push to `main` runs the tests, builds the static atlas and deploys `dist/`. This release uses the default GitHub Pages address. The repository’s CNAME records the preferred hostname for a future custom-domain release. [Live atlas](https://enjuichang.github.io/language-islands/) · [Deployment workflow](.github/workflows/deploy-pages.yml)
