@@ -58,7 +58,7 @@ const defaultPalette=Array.from({length:Math.ceil(terraces.at(-1)*512)+1},(_,i)=
 });
 
 // Rasterize into the visible viewport. Plane coordinates remain the public
-// projection for HTML pins, vocabulary, picking, and switching back to 2D.
+// projection for HTML pins, vocabulary, picking, and switching back to the flat map.
 export function drawGlobe(canvas,mesh,material,view,frame,viewport) {
   const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
   viewport??={w,h};frame??={...viewport,left:0,top:0,zoom:1};

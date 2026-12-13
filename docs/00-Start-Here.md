@@ -41,7 +41,7 @@ For the running local app, see the [full-window atlas, proficiency colors, 3D te
 | [05 · Map design](05-Map-Design.md) | Draw the sea chart, explore islands, inspect words, filter by JLPT and compare dates. |
 | [06 · Engineering](06-Engineering.md) | Specify the local app, data model, API operations, rendering and recovery. |
 | [07 · Build and tests](07-Build-and-Tests.md) | Deliver the work in stages, with acceptance tests and a repeatable walkthrough. |
-| [08 · Sharper atlas zoom](08-Zoom-Resolution.md) | Trace and select a shoreline at maximum zoom in 2D and on the globe. |
+| [08 · Sharper atlas zoom](08-Zoom-Resolution.md) | Trace and select a shoreline at maximum zoom on the flat map and on the globe. |
 | [12 · History in every mode](12-History-in-Every-Mode.md) | Turn History on over Terrain, Proficiency or JLPT difficulty instead of as a separate mode. |
 | [13 · Flat map bounds](13-Flat-Map-Bounds.md) | Pan sideways forever, stop at a visible top and bottom border, and rename 2D to Flat. |
 | [14 · Traditional Chinese and Japanese](14-Traditional-Chinese-and-Japanese.md) | Localize the whole app with one message layer, per-language gloss order and CJK typography. |
