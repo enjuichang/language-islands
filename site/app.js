@@ -11,6 +11,8 @@ import {bunproBandwidth, describeIslands, spacedLabels, plotVocabulary, dotRadiu
 import {stages, rankOf, categories, markerColor, unknownColor, mixedColor, mixedStripe, newLandColor, distributionMap, localDistribution} from "./proficiency.js";
 import {spellingLayout,spellingRegions,spellingVersion} from "./orthography.js";
 import {continentalWords,meaningNeighbors,surfaceDistance} from "./continents.js";
+import {nearestMeanings} from "./bunpro-catalog.js";
+import {bindMyBunpro, loadSnapshot, mapFrom, summary} from "./my-bunpro.js";
 import {globeMesh, drawGlobe} from "./relief.js";
 import {readMapMode, openHistory, closeHistory, chooseColor, legendState} from "./map-mode.js";
 import {t, locale, locales, setLocale, onLocaleChange, chooseLocale, applyStatic, storageKey as localeKey, pageLanguage, pseudoLocale, formatNumber, formatFixed, formatPercent, formatDate, formatShortDay, glossOrder, placeSubtitle} from "./i18n.js";
@@ -50,7 +52,8 @@ const siteRoot=new URL(document.documentElement.dataset.root || "./",location.hr
 // Stored review reasons stay in English. They are translated for display.
 const reasonKeys={"Grammar or sentence":"reason.grammar","Missing word":"reason.missing","Confirm vocabulary type":"reason.type",
   "Choose study status":"reason.status","Check study date":"reason.date","Choose a meaning":"reason.meaning",
-  "Complete reading and both meanings":"reason.complete","Awaiting reference placement":"reason.placement"};
+  "Complete reading and both meanings":"reason.complete","Awaiting reference placement":"reason.placement",
+  "Awaiting placement":"reason.awaiting"};
 const reviewReason=reason=>reason?reason.split(" · ").map(part=>reasonKeys[part]?t(reasonKeys[part]):part).join(" · "):"";
 const milestoneText=milestone=>t(milestone.key,milestone);
 const pageKeys={index:"nav.vocabulary",settings:"nav.settings",atlas:"nav.atlas"};
@@ -91,11 +94,14 @@ function readCollection() {
 let personal=[], storageAvailable=true;
 try { personal=readCollection(); }
 catch { storageAvailable=false; $("notice").textContent=t("notice.unreadable"); }
-const defaultWaterline=type=>type==="bunpro"?2.60:1.80;
+// "bunpro" is Eric's published atlas; "bunpro-mine" is a visitor's own map built in this browser.
+const isBunpro=type=>type==="bunpro" || type==="bunpro-mine";
+const atlases=new Map(), atlas=()=>atlases.get(collection);
+const defaultWaterline=type=>isBunpro(type)?2.60:1.80;
 const sessionWaterlines=new Map();
 let collection="sample", view="atlas", date="", dates=[], waterline=defaultWaterline(collection);
 let active=[], field, land, visibleTopics=[], selected=null, selectedIsland=0;
-let bunpro=null, regions=[], indexLimit=80;
+let regions=[], indexLimit=80;
 let themeMode=null, tilted=false, surface=null, flatChart=null;
 const themeCache=new Map();
 let theme=null;
@@ -143,10 +149,14 @@ function pointOf(place) {
   const x=nearestWorldX(place.x,flatCenterX);
   return x===place.x?place:{x,y:place.y};
 }
-const slopeScale=()=>collection==="bunpro" ? (continental ? 0.20 : 0.55) : 1;
-const sourceRows = () => collection==="bunpro" ? bunpro.words : collection==="sample" ? sample : personal;
+const slopeScale=()=>isBunpro(collection) ? (continental ? 0.20 : 0.55) : 1;
+const sourceRows = () => isBunpro(collection) ? atlas().words : collection==="sample" ? sample : personal;
 const rows = () => continental || orthographic ? mappedWords : sourceRows();
-const bandwidth = () => collection==="bunpro" ? (continental ? .14 : bunproBandwidth) : orthographic ? .18 : continental ? .37 : 1;
+// Words outside the catalog have no meaning position yet, but spelling positions are computed here.
+const awaiting = () => atlas()?.awaiting ?? [];
+const spellingRows = () => [...sourceRows(),...awaiting().map(w=>({...w,status:"studied"}))];
+const indexRows = () => orthographic ? rows() : [...rows(),...awaiting()];
+const bandwidth = () => isBunpro(collection) ? (continental ? .14 : bunproBandwidth) : orthographic ? .18 : continental ? .37 : 1;
 function persist(words) {
   if (!storageAvailable) throw Error(t("error.storage"));
   localStorage.setItem(storageKey,JSON.stringify({version:1,words}));
@@ -199,21 +209,21 @@ function setCollection(type, latest=true, nextGeography=null) {
     preference=localStorage.getItem(prefKey);
     if (type==="bunpro" && !preference) preference=localStorage.getItem(legacyKey)==="islands"?"islands":"continents";
   } catch { /* Use the collection default. */ }
-  geography=nextGeography??preference??(same?geography:type==="bunpro"?"continents":"islands");
+  geography=nextGeography??preference??(same?geography:isBunpro(type)?"continents":"islands");
   if (!["islands","continents",spellingVersion].includes(geography)) geography="islands";
   if (nextGeography) try {localStorage.setItem(prefKey,geography);} catch { /* Selection is local to this session. */ }
   continental=geography==="continents";orthographic=geography===spellingVersion;
   if (!same || nextGeography) globeOriented=false;
   collection=type; $("collection").value=type;
-  mappedWords=orthographic?loadSpelling(sourceRows()):[];
+  mappedWords=orthographic?loadSpelling(spellingRows()):[];
   $("geography").value=geography;
-  $("ocean").classList.toggle("bunpro-map",type==="bunpro");
-  $("word-ink").hidden=type!=="bunpro";
+  $("ocean").classList.toggle("bunpro-map",isBunpro(type));
+  $("word-ink").hidden=!isBunpro(type);
   const hasStages=sourceRows().some(word=>rankOf(word)>=0);
   $("stage-timing").hidden=!hasStages;
   syncMapControls();
   $("inspector").hidden=true;
-  chart.setMaximum(type==="bunpro"?12:3.5);
+  chart.setMaximum(isBunpro(type)?12:3.5);
   indexLimit=80;
   dates=datesFor(orthographic?mappedWords:sourceRows());
   if (latest || !dates.includes(date)) date=dates.at(-1);
@@ -225,9 +235,9 @@ function refreshField(preferNewest=true) {
   if (continental && !replay?.scope) mappedWords=continentalWords(sourceRows(),atDate(sourceRows(),date));
   active=atDate(rows(),date);
   activeById=new Map(active.map(word=>[word.source_item_id,word]));
-  if (!orthographic) subtopics=groupSubtopics(active,collection==="bunpro"?bunpro.topics:topics);
+  if (!orthographic) subtopics=groupSubtopics(active,isBunpro(collection)?atlas().topics:topics);
   if (preferNewest || !active.includes(selected)) {
-    selected=collection==="bunpro" ? (active.find(w=>w.studied_on===date) || active.at(-1)) : active.at(-1);
+    selected=isBunpro(collection) ? (active.find(w=>w.studied_on===date) || active.at(-1)) : active.at(-1);
   }
   themeCache.clear();
   if (themeMode) {
@@ -242,8 +252,8 @@ function refreshTerrain() {
   }
   land=islands(field,waterline,gridWidth,continental);
   globe=null;selectedCell=-1;
-  const namedRegions=collection==="bunpro" || continental || orthographic;
-  regions=orthographic?spellingRegions(active,land,field):namedRegions?describeIslands(active,land,field,collection==="bunpro"?bunpro.topics:topics):[];
+  const namedRegions=isBunpro(collection) || continental || orthographic;
+  regions=orthographic?spellingRegions(active,land,field):namedRegions?describeIslands(active,land,field,isBunpro(collection)?atlas().topics:topics):[];
   if (orthographic) subtopics=regions;
   visibleTopics=namedRegions?[]:topics.filter(topic=>land.ids[cell(topic)] && active.some(word=>land.ids[cell(word)]===land.ids[cell(topic)]
      && Math.hypot(word.x-topic.x,word.y-topic.y)<1.9));
@@ -273,10 +283,10 @@ function renderTotals() {
   const parts=[t("totals.words",{n:active.length})];
   if (continental) parts.push(t("totals.continents",{n:new Set(active.map(w=>w.continent)).size}));
   else if (orthographic) parts.push(t("totals.spelling"));
-  else if (collection!=="bunpro") parts.push(t("totals.topics",{n:visibleTopics.length}));
+  else if (!isBunpro(collection)) parts.push(t("totals.topics",{n:visibleTopics.length}));
   parts.push(t("totals.islands",{n:land.count}));
   $("map-totals").textContent=parts.join(" · ");
-  $("area").textContent=collection==="bunpro" ? t("totals.wordsOnLand",{n:active.filter(w=>land.ids[cell(w)]).length}) : t("totals.area",{area:formatFixed(land.area,2)});
+  $("area").textContent=isBunpro(collection) ? t("totals.wordsOnLand",{n:active.filter(w=>land.ids[cell(w)]).length}) : t("totals.area",{area:formatFixed(land.area,2)});
   $("water-value").textContent=formatFixed(waterline,2);
 }
 function legendSwatch(name,color,striped=false) {
@@ -305,7 +315,7 @@ function renderSurface() {
       fresh.classList.add("new-land");fresh.classList.toggle("hatched",keys.hatched);
       special.append(fresh);
     }
-    $("historical-stage").hidden=!stage || collection!=="bunpro" || date===dates.at(-1);
+    $("historical-stage").hidden=!stage || !isBunpro(collection) || date===dates.at(-1);
   }
   renderProjection();
 }
@@ -375,7 +385,7 @@ function changeProjection(useRelief) {
 function members(id) { return active.filter(w=>land.ids[cell(w)]===id); }
 function islandName(id) {
   if (!id) return t("island.openWater");
-  if (collection==="bunpro" || continental || orthographic) return regions.find(region=>region.id===id)?.ja || t("island.generic");
+  if (isBunpro(collection) || continental || orthographic) return regions.find(region=>region.id===id)?.ja || t("island.generic");
   const names=visibleTopics.filter(topic=>land.ids[cell(topic)]===id).map(topic=>topic.ja);
   return names.join("・") || members(id).slice(0,2).map(w=>w.word).join("・") || t("island.generic");
 }
@@ -384,7 +394,7 @@ function selectWord(word, center=false) {
   selected=word;selectedIsland=0;selectedGroup=null;$("inspector").hidden=false;renderDetail();
   const turn=tilted && (center || pointOf(word).visible===false);
   if (turn) faceWorldPoint(word);
-  if (center) chart.center(tilted?{x:7,y:4.5}:word,Math.max(chart.zoom,collection==="bunpro"?4:wordDetailZoom));
+  if (center) chart.center(tilted?{x:7,y:4.5}:word,Math.max(chart.zoom,isBunpro(collection)?4:wordDetailZoom));
   if (center || turn) renderProjection();
   renderMarks();
 }
@@ -412,7 +422,7 @@ function selectSubtopic(subtopic,anchor=subtopic.anchors[0]) {
 function renderMarks() {
   const marks=$("marks");
   marks.replaceChildren();
-  const local=collection==="bunpro";
+  const local=isBunpro(collection);
   if (!shownFrame || view!=="atlas") return;
   const {w,h,zoom}=shownFrame;
   const islandLabels=local || orthographic;
@@ -531,7 +541,7 @@ $("ocean").addEventListener("click",event=>{
   const rect=$("ocean").getBoundingClientRect();
   const screen={x:event.clientX-rect.left,y:event.clientY-rect.top};
   const point=worldPoint(screen,shownFrame);
-  if (collection==="bunpro") {
+  if (isBunpro(collection)) {
     let nearest=null,best=Math.max(event.pointerType==="touch"?9:4,dotRadius(shownFrame,Boolean(themeMode))+1);
     for (const word of active) {
       const p=pointOf(word);
@@ -581,7 +591,7 @@ function renderDetail() {
     if (closest) localNote(cell(closest),t("notes.near",{word:closest.word}));
   }
   function stageDate() {
-    if (themeMode==="proficiency" && collection==="bunpro") host.append(element("small",t("notes.latestStages"),"bunpro-meta"));
+    if (themeMode==="proficiency" && isBunpro(collection)) host.append(element("small",t("notes.latestStages"),"bunpro-meta"));
   }
   if (selectedGroup?.subtopic) {
     const {ja,en,zh,continent,words}=selectedGroup.subtopic;
@@ -652,11 +662,11 @@ function renderDetail() {
       tagged(element("dd",missing?word.en:word[field]),lang));
   }
   host.append(head,language(element("h3",word.word,"headword"),"ja"),language(element("p",word.reading,"kana"),"ja"),gloss);
-  if (collection==="bunpro") {
+  if (isBunpro(collection)) {
     const stage=stageName(word) ?? t("stage.unavailable");
     host.append(element("p",t("notes.bunproMeta",{stage,studied:word.studied_on?t("notes.firstStudied",{date:formatDate(word.studied_on)}):t("history.startingCollection")}),"bunpro-meta"));
   }
-  if (themeMode==="proficiency" && collection!=="bunpro") host.append(element("p",stageName(word)??t("stage.none"),"bunpro-meta"));
+  if (themeMode==="proficiency" && !isBunpro(collection)) host.append(element("p",stageName(word)??t("stage.none"),"bunpro-meta"));
   if (id) localNote(cell(word));
   stageDate();
   if (orthographic && word.aliases?.length) host.append(element("p",t("notes.alsoWritten",{forms:word.aliases.join(" · ")}),"kana"));
@@ -666,8 +676,8 @@ function renderDetail() {
     if (near.length) host.append(element("span",t("notes.similarSpellings"),"kicker"),tags(near.slice(0,4),true));
   }
   if (word.continent) host.append(button(t("notes.continentLink",{name:placeName(word.continent)}),()=>selectContinent(word.continent),"edit-link"));
-  if (continental && collection==="bunpro") {
-    const neighbors=meaningNeighbors(word,activeById);
+  if (continental && isBunpro(collection)) {
+    const neighbors=collection==="bunpro-mine"?nearestMeanings(word,activeById):meaningNeighbors(word,activeById);
     if (neighbors.length) {
       const section=element("section",undefined,"related meaning-neighbors");
       section.append(element("span",t("notes.closestMeanings"),"kicker"));
@@ -844,7 +854,7 @@ function showHistoryActivity(index) {
 // Bunpro reports only the current stage, so a past date colors its words by the
 // stage they have now. Say so once, the first time the two are combined.
 function updateStageCaveat() {
-  const combined=Boolean(replay) && themeMode==="proficiency" && collection==="bunpro";
+  const combined=Boolean(replay) && themeMode==="proficiency" && isBunpro(collection);
   if (combined && stageCaveat==="unseen") stageCaveat="showing";
   else if (!combined && stageCaveat==="showing") stageCaveat="seen";
   $("history-stage-note").hidden=!combined || stageCaveat!=="showing";
@@ -909,7 +919,7 @@ function focusIslandHistory(id) {
     const p=surface?surface.point(world):world;
     left=Math.min(left,p.x);right=Math.max(right,p.x);top=Math.min(top,p.y);bottom=Math.max(bottom,p.y);
   }
-  const zoom=Math.min(collection==="bunpro"?8:3.5,10/Math.max(.1,right-left),5.2/Math.max(.1,bottom-top));
+  const zoom=Math.min(isBunpro(collection)?8:3.5,10/Math.max(.1,right-left),5.2/Math.max(.1,bottom-top));
   chart.center({x:(left+right)/2,y:(top+bottom)/2},Math.max(1,zoom));
   enterHistory(scope);
 }
@@ -1002,6 +1012,11 @@ function go(next, push=true) {
 function route() {go(location.hash==="#settings"?"settings":location.hash==="#vocabulary"?"index":"atlas",false);}
 window.addEventListener("hashchange",route);
 function openRecord(word) {
+  if (word.reason==="Awaiting placement") {
+    setCollection(collection,false,spellingVersion);
+    $("notice").textContent=t("notice.awaitingPosition",{word:word.word});
+    word=rows().find(w=>w.source_item_id===word.source_item_id)??word;
+  }
   if (word.status!=="studied" || !placed(word)) {wordForm(word);return;}
   if (word.studied_on && word.studied_on>date) {
     date=word.studied_on;
@@ -1013,8 +1028,8 @@ function openRecord(word) {
 }
 function renderIndex() {
   const level=$("level-filter").value, query=$("query").value;
-  const results=rows().filter(w=>(searchable(w,query) || w.aliases?.some(alias=>fold(alias).includes(fold(query)))) && (!level || level===w.jlpt));
-  $("result-count").textContent=t("index.count",{shown:formatNumber(results.length),n:rows().length});
+  const results=indexRows().filter(w=>(searchable(w,query) || w.aliases?.some(alias=>fold(alias).includes(fold(query)))) && (!level || level===w.jlpt));
+  $("result-count").textContent=t("index.count",{shown:formatNumber(results.length),n:indexRows().length});
   const list=$("word-list");list.replaceChildren();
   for (const word of results.slice(0,indexLimit)) {
     const row=button("",()=>openRecord(word),"word-row");
@@ -1223,6 +1238,31 @@ window.addEventListener("storage",e=>{
   try {personal=readCollection();if (collection==="personal") setCollection("personal",false);}
   catch {$("notice").textContent=t("notice.updateUnreadable");}
 });
+function showMyMap(map) {
+  const had=atlases.has("bunpro-mine");
+  atlases.set("bunpro-mine",map);
+  if (had) return;
+  const option=new Option("","bunpro-mine");
+  option.dataset.i18n="collection.myBunproMap";option.textContent=t(option.dataset.i18n);
+  $("collection").add(option,0);
+}
+const myBunpro=bindMyBunpro({$,atlas:()=>atlases.get("bunpro"),
+  onMap(map) {
+    showMyMap(map);
+    try {localStorage.removeItem("kotoba-islands/"+spellingVersion+"/bunpro-mine");} catch { /* Recomputed in memory. */ }
+    spellingCaches.delete("bunpro-mine");
+    sessionWaterlines.delete("bunpro-mine");
+    setCollection("bunpro-mine");go("atlas");
+  },
+  onRemove() {
+    atlases.delete("bunpro-mine");
+    for (const option of [...$("collection").options]) if (option.value==="bunpro-mine") option.remove();
+    for (const name of ["kotoba-islands/geography/bunpro-mine","kotoba-islands/"+spellingVersion+"/bunpro-mine"]) {
+      try {localStorage.removeItem(name);} catch { /* Nothing stored. */ }
+    }
+    spellingCaches.delete("bunpro-mine");sessionWaterlines.delete("bunpro-mine");
+    if (collection==="bunpro-mine") setCollection(atlases.has("bunpro")?"bunpro":personal.length?"personal":"sample");
+  }});
 async function start() {
   const urls=["bunpro-atlas.json"];
   if (["127.0.0.1","localhost"].includes(location.hostname)) urls.unshift("local/bunpro.json");
@@ -1233,7 +1273,7 @@ async function start() {
       const stored=await response.json();
       if (stored.version!==1 || !Array.isArray(stored.words) || !Array.isArray(stored.topics) ||
           stored.words.some(w=>!placed(w) || !w.source_item_id)) continue;
-      bunpro=stored;
+      atlases.set("bunpro",stored);
       const option=new Option("","bunpro");
       option.dataset.i18n=url==="local/bunpro.json"?"collection.myBunpro":"collection.ericBunpro";
       option.textContent=t(option.dataset.i18n);
@@ -1241,10 +1281,19 @@ async function start() {
       break;
     } catch { /* Try the public snapshot if the local copy is unavailable. */ }
   }
-  if (!bunpro) $("notice").textContent=t("notice.bunproUnavailable");
+  if (!atlases.has("bunpro")) $("notice").textContent=t("notice.bunproUnavailable");
   const requested=readMapMode(location.search);
   themeMode=requested.themeMode;
-  setCollection(bunpro?"bunpro":personal.length?"personal":"sample");
+  // A visitor's own map, saved on this device, becomes the default.
+  const snapshot=await loadSnapshot();
+  if (snapshot) {
+    try {
+      const map=await mapFrom(snapshot,atlases.get("bunpro"));
+      if (map.words.length) showMyMap(map);
+    } catch { $("notice").textContent=t("notice.myBunproUnplaced"); }
+  }
+  myBunpro.ready(Boolean(snapshot),atlases.has("bunpro-mine")?t("myBunpro.savedHere",{summary:summary(atlases.get("bunpro-mine"))}):"");
+  setCollection(atlases.has("bunpro-mine")?"bunpro-mine":atlases.has("bunpro")?"bunpro":personal.length?"personal":"sample");
   if (requested.history) enterHistory(null,date);
   route();
 }

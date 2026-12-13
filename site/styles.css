@@ -292,6 +292,17 @@ main:has(#atlas:not([hidden])){min-height:0;flex:1;display:flex;flex-direction:c
  .ocean .continent-place{padding:2px 5px}.ocean .continent-place strong{font-size:.84rem}.ocean .continent-place small{font-size:.66rem}
 }
 @media(max-width:440px){.map-tools{max-width:calc(100% - 42px);flex-wrap:wrap;gap:2px}.map-tools select{font-size:.75rem}.dimensions button{font-size:.71rem;padding:.4rem}.compass{right:8px}}
+.my-bunpro{display:block}
+.my-bunpro form,.my-bunpro #bunpro-exporter{margin-top:.4rem}
+.my-bunpro .key-row{display:flex;gap:.6rem;align-items:end;flex-wrap:wrap;margin-top:.7rem}
+.my-bunpro .key-row label{display:grid;gap:.3rem;flex:1 1 16rem}
+.my-bunpro .check{display:flex;gap:.45rem;align-items:center;margin-top:.55rem;color:var(--muted)}
+.my-bunpro code{font-size:.85em;background:rgba(0,0,0,.06);padding:.05rem .3rem;border-radius:3px}
+.my-bunpro .drop{display:block;margin-top:.8rem;padding:1rem;border:1px dashed var(--rule);border-radius:6px;text-align:center;color:var(--muted);cursor:pointer}
+.my-bunpro .drop.dragging{border-color:var(--green);color:var(--green)}
+.my-bunpro .drop input{display:block;margin:.5rem auto 0;font-size:.8rem}
+#bunpro-progress:empty{display:none}
+.my-bunpro #bunpro-progress{margin-top:.6rem}
 /* Language switcher */
 .mast-inner .brand{margin-right:auto}
 .brand small:empty{display:none}
@@ -309,3 +320,4 @@ main:has(#atlas:not([hidden])){min-height:0;flex:1;display:flex;flex-direction:c
 .ocean :is(.place,.continent-place) small:is(:lang(ja),:lang(zh)){font-style:normal}
 #history-player #history-milestones:lang(ja){width:116px}
 @media(max-width:440px){.mast-inner .language-switch{display:none}}
+.my-bunpro ol{margin:.5rem 0 0;padding-left:1.3rem;display:grid;gap:.25rem}
