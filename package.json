@@ -1,0 +1,13 @@
+{
+  "name": "kotoba-islands",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/serve.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "build": "node scripts/build.mjs",
+    "atlas:export-public": "node scripts/export-public-atlas.mjs",
+    "bunpro:check": "node scripts/bunpro-check.mjs",
+    "bunpro:import": "node scripts/bunpro-import.mjs && .private/geo-env/bin/python scripts/bunpro-project.py"
+  }
+}

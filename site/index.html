@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f7f0">
+  <meta name="description" content="Explore how related Japanese words raise islands and form land bridges in a personal vocabulary atlas.">
+  <link rel="icon" href="./seal.svg">
+  <link rel="stylesheet" href="./styles.css">
+  <title>Kotoba Islands · Vocabulary atlas</title>
+</head>
+<body>
+<a class="skip" href="#main">Skip to atlas</a>
+<header class="masthead">
+  <div class="mast-inner">
+    <a class="brand" href="./"><img src="./seal.svg" alt=""><span>Kotoba Islands<small lang="ja">ことば諸島</small></span></a>
+    <nav aria-label="Atlas views"><button id="nav-map" aria-current="page">Atlas</button><button id="nav-words">Vocabulary</button><button id="nav-settings">Settings</button></nav>
+  </div>
+</header>
+<main id="main">
+  <div id="notice" role="status"></div>
+  <section id="atlas" aria-label="Vocabulary atlas">
+    <div class="ocean" id="ocean" role="group" tabindex="0" aria-label="Vocabulary island map. Zoom in to explore subtopics and words. Drag or use arrow keys to turn the 3D globe.">
+      <canvas id="terrain" aria-hidden="true"></canvas>
+      <canvas id="relief" aria-hidden="true" hidden></canvas>
+      <canvas id="previous-surface" aria-hidden="true" hidden></canvas>
+      <canvas id="word-ink" aria-hidden="true"></canvas>
+      <div id="plane"><div id="marks"></div></div>
+      <div id="word-labels"></div>
+      <div class="map-tools map-furniture">
+        <label><span class="sr">Map mode</span><select id="color-mode"><option value="terrain">Terrain</option><option value="proficiency">Proficiency</option><option value="history">History</option></select></label>
+        <label id="climate-control" hidden><span class="sr">Climate average</span><select id="climate-scale"><option value="island">Island climate</option><option value="continent">Continent climate</option></select></label>
+        <div class="dimensions" role="group" aria-label="Terrain view"><button id="flat-view" aria-pressed="true">2D</button><button id="relief-view" aria-pressed="false" title="3D globe">Globe</button></div>
+      </div>
+      <div class="compass map-furniture" aria-hidden="true"><span>N</span><i></i></div>
+      <div class="map-controls map-furniture"><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-out" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit world" title="Fit world">⛶</button><button id="turn-left" aria-label="Rotate left" title="Rotate left" hidden>↶</button><button id="turn-right" aria-label="Rotate right" title="Rotate right" hidden>↷</button></div>
+      <div class="map-key map-furniture"><span id="terrain-key" class="legend"><i></i> Sea <i></i> Shore <i></i> Peak</span><div id="stage-key" hidden aria-label="Surface climate"><strong>Heat from proficiency</strong><small>Beginner → cold · Master → hot</small><div class="rain-key"><span style="--swatch:#dead6f">Dry lee</span><span style="--swatch:#9eb67d">Moist</span><span style="--swatch:#468167">Wet slope</span></div><small>Rain follows terrain · wind west → east</small><small id="historical-heat" hidden>Stages from latest import</small></div><span id="history-key" hidden>New land</span></div>
+      <section id="history-player" class="map-furniture" aria-label="Island history" hidden>
+        <div class="replay-heading"><span id="history-scope">World history</span><button id="whole-history" hidden>Show world</button></div>
+        <div class="replay-summary"><strong id="history-date"></strong><span id="history-totals"></span></div>
+        <p id="history-change"></p>
+        <div class="replay-controls">
+          <button id="history-prev" aria-label="Previous study date">‹</button><button id="history-play">Play</button><button id="history-next" aria-label="Next study date">›</button>
+          <input id="history-scrub" type="range" min="0" max="0" value="0" step="1" aria-label="History date">
+          <select id="history-speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+        </div>
+      </section>
+      <aside id="inspector" class="inspector map-furniture" aria-label="Field notes" hidden>
+        <div class="strip"><h2>Field notes</h2><button id="close-notes" aria-label="Close field notes">×</button></div>
+        <div id="word-detail"></div>
+      </aside>
+      <div id="empty-map" hidden><strong>Your atlas starts here</strong><p>Add a studied word to place your first marker.</p><button id="empty-add">Add word</button></div>
+    </div>
+  </section>
+  <section id="settings-view" class="subpage" hidden>
+    <div class="intro"><h1>Atlas settings</h1></div>
+    <div class="settings-panel">
+      <div class="settings-row"><div><h2>Collection</h2><p id="map-totals"></p><p id="area"></p></div>
+        <label class="collection-select"><span class="sr">Collection</span><select id="collection"><option value="sample">Sample atlas</option><option value="personal">My collection</option></select></label></div>
+      <div class="settings-row"><div><h2><label for="geography">Geography</label></h2><p>Semantic continents group Bunpro definitions into neighborhoods of related meanings.</p></div><select id="geography"><option value="continents">Semantic continents</option><option value="islands">Original islands</option><option value="orthographic-ridges-v1">Orthographic islands</option></select></div>
+      <div class="settings-row"><div><h2>JLPT highlight</h2><p>Emphasize words at one level on the map.</p></div><label class="map-level"><span class="sr">Highlight JLPT level on map</span><select id="map-level"><option value="">All JLPT levels</option></select></label></div>
+      <div class="history"><div class="instrument-title"><h2>Study timeline</h2><span id="date-info"></span></div><div id="timeline" aria-label="Study timeline"></div><p id="change"></p><p id="stage-timing" hidden>Proficiency uses the latest imported Bunpro stage at every date.</p></div>
+      <div class="water"><div class="instrument-title"><h2><label for="water">Waterline</label></h2><output id="water-value" for="water"></output></div><input id="water" type="range" min="1.1" max="2.6" step="0.05" value="1.8"><div class="water-foot"><span>Lower</span><button id="reset">Reset</button><span>Higher</span></div></div>
+    </div>
+    <footer><button id="guide">How to read the atlas</button><button id="return-map">Return to atlas</button></footer>
+  </section>
+  <section id="index-view" class="subpage" hidden>
+    <div class="intro"><h1>Vocabulary index</h1><button id="add" class="primary">＋ Add word</button></div>
+    <div class="index-tools"><label>Find a word<input id="query" type="search" placeholder="Japanese, kana, English or 繁體中文"></label>
+      <label>JLPT level<select id="level-filter"><option value="">All levels</option></select></label>
+      <button id="import-open">Import words</button><button id="export">Export CSV</button></div>
+    <div class="result-count" id="result-count" aria-live="polite"></div>
+    <div id="word-list"></div>
+  </section>
+</main>
+<dialog id="modal"><div class="modal-head"><h2 id="modal-title"></h2><button id="close-modal" aria-label="Close dialog">×</button></div><div id="modal-body"></div></dialog>
+<script type="module" src="./app.js"></script>
+</body></html>

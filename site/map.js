@@ -1,0 +1,242 @@
+import {cell, width, height, scale} from "./terrain.js";
+import {contourRings} from "./contours.js";
+import {worldTransform} from "./viewport.js";
+
+export const terrainColors = [
+  [198,222,212],[186,215,204],[171,205,193],[153,193,181],[129,171,157],
+  [65,97,76],[238,216,159],[222,209,147],[195,203,140],[166,189,129],
+  [140,172,117],[113,155,109],[91,137,99],[72,116,86],
+];
+export const terraces=[.11,.27,.46,.66,.87,1.09,1.33];
+const seaLevels=[-1.3,-.86,-.53,-.27];
+const rgb=color=>"rgb("+color.join(",")+")";
+const palette=terrainColors.map(rgb);
+
+function bandPath(field,height) {
+  const path=new Path2D();
+  for (const ring of contourRings(field,height)) {
+    path.moveTo(...ring[0]);
+    for (let i=1;i<ring.length;i++) path.lineTo(...ring[i]);
+    path.closePath();
+  }
+  return path;
+}
+
+// Give the interpolated shore the color of adjacent land before clipping it
+// to the exact waterline. Paint the vegetation separately at viewport resolution.
+function climateArtwork(climate) {
+  const image=document.createElement("canvas");
+  image.width=width;image.height=height;
+  const ctx=image.getContext("2d"),pixels=ctx.createImageData(width,height);
+  pixels.data.set(climate.tint);
+  const vegetation=new Path2D();
+  for (let i=0;i<climate.biome.length;i++) {
+    const x=i%width,y=Math.floor(i/width);
+    if (!climate.biome[i]) {
+      let donor=-1;
+      for (let dy=-1;dy<=1 && donor<0;dy++) for (let dx=-1;dx<=1;dx++) {
+        const j=i+dy*width+dx;
+        if (x+dx>=0 && x+dx<width && climate.biome[j]) {donor=j;break;}
+      }
+      if (donor>=0) pixels.data.set(climate.tint.subarray(4*donor,4*donor+4),4*i);
+    }
+    const r=climate.marks[3*i+2]/255;
+    if (!r) continue;
+    const mx=x+climate.marks[3*i]/255-.5,my=y+climate.marks[3*i+1]/255-.5;
+    vegetation.moveTo(mx+r,my);vegetation.ellipse(mx,my,r,r*.7,0,0,Math.PI*2);
+  }
+  ctx.putImageData(pixels,0,0);
+  return {image,vegetation};
+}
+
+function historyMask(land,newLand) {
+  const path=new Path2D();
+  for (let y=0;y<height;y++) {
+    let start=-1;
+    for (let x=0;x<=width;x++) {
+      const i=y*width+x;
+      const fresh=x<width && (newLand[i] || (!land.ids[i] &&
+        (newLand[i-width] || newLand[i+width] || (x && newLand[i-1]) || (x+1<width && newLand[i+1]))));
+      if (fresh && start<0) start=x;
+      if (!fresh && start>=0) {path.rect(start-.5,y-.5,x-start,1);start=-1;}
+    }
+  }
+  return path;
+}
+
+export function chartTerrain(field,land,water,visibleTopics,slope,climate,newLand) {
+  const cache=new Map();
+  function path(t) {
+    if (!cache.has(t)) cache.set(t,bandPath(field,t));
+    return cache.get(t);
+  }
+  const sea=seaLevels.map(offset=>path(water+offset));
+  const coast=path(water);
+  const levels=climate?[.5,1,1.5]:terraces;
+  const chart={field,water,climate:climate?climateArtwork(climate):null,visibleTopics,hasWords:field.some(v=>v>0),sea,coast,
+    hills:levels.map(q=>path(water+q/slope)),history:newLand?historyMask(land,newLand):null};
+  chart.ink=chartInk(chart);
+  return chart;
+}
+
+function drawBands(ctx,paths,colors) {
+  for (const [i,path] of paths.entries()) {
+    ctx.fillStyle=colors[i];ctx.fill(path,"evenodd");
+  }
+}
+
+export function paint(canvas,chart,frame,viewport) {
+  const ctx=canvas.getContext("2d");
+  ctx.resetTransform();ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.save();worldTransform(ctx,frame,viewport,scale);
+  ctx.beginPath();ctx.rect(0,0,width-1,height-1);ctx.clip();
+  ctx.fillStyle=palette[0];ctx.fillRect(0,0,width-1,height-1);
+  drawBands(ctx,chart.sea,palette.slice(1,5));
+  ctx.save();ctx.clip(chart.coast,"evenodd");
+  ctx.fillStyle=palette[6];ctx.fillRect(0,0,width-1,height-1);
+  if (chart.climate) {
+    ctx.drawImage(chart.climate.image,-.5,-.5);
+    ctx.fillStyle="rgba(35,61,35,.28)";ctx.fill(chart.climate.vegetation);
+  } else drawBands(ctx,chart.hills,palette.slice(7));
+  if (chart.history) {ctx.fillStyle="#efa853";ctx.fill(chart.history);}
+
+  ctx.restore();
+  const pen=scale*14/(frame.w*frame.zoom);
+  ctx.lineWidth=1.15*pen;ctx.strokeStyle=palette[5];ctx.lineJoin="round";ctx.stroke(chart.coast);
+  if (chart.hasWords) {
+    ctx.lineWidth=.52*pen;ctx.strokeStyle="#35563e54";
+    for (const path of chart.hills) ctx.stroke(path);
+  }
+  ctx.fillStyle="#314e3b12";ctx.fill(chart.ink.grain);
+  worldTransform(ctx,frame,viewport,100);
+  drawInk(ctx,chart);
+  ctx.restore();
+}
+
+function chartInk({field,water,climate}) {
+  let rng=48523;
+  const random=()=>((rng=(Math.imul(1664525,rng)+1013904223)>>>0)/4294967296);
+  const ripples=new Path2D(),hatches=new Path2D(),grain=new Path2D();
+  // Etched water ripples and short hillside strokes stay inside the calculated bands.
+  for (let j=0; j<25; j++) for (let i=0; i<38; i++) {
+    const x = 14 + 36*i + random()*22, y = 14 + j*35 + random()*22;
+    const value = field[cell({x:x/100,y:y/100})];
+    const chance = random();
+    if (value < water-.5 && chance < .13) {
+      const ink=ripples;
+      ink.moveTo(x-8,y); ink.quadraticCurveTo(x-3,y+4,x,y); ink.quadraticCurveTo(x+4,y+4,x+8,y);
+      if (chance < .045) { ink.moveTo(x-2,y+5);ink.lineTo(x+6,y+5); }
+    } else if (!climate && value > water+.22 && chance < .75) {
+      const ink=hatches;
+      ink.moveTo(x-4,y+4); ink.lineTo(x,y); ink.moveTo(x,y+4); ink.lineTo(x+3,y+1);
+    }
+  }
+  for (let i=0;i<8000;i++) {
+    const x=random()*(width-1),y=random()*(height-1);
+    grain.rect(x,y,.07+random()*.1,.08);
+  }
+  return {ripples,hatches,grain};
+}
+
+function drawInk(ink,chart) {
+  const {field,water,visibleTopics}=chart;
+  ink.save();
+  ink.lineWidth = 1.2;
+  ink.strokeStyle = "#587e6943";
+  ink.setLineDash([2,7]);
+  ink.beginPath();
+  for (let i = 1; i < 14; i++) { ink.moveTo(i*100,0); ink.lineTo(i*100,900); }
+  for (let j = 1; j < 9; j++) { ink.moveTo(0,j*100); ink.lineTo(1400,j*100); }
+  ink.stroke(); ink.setLineDash([]);
+  ink.strokeStyle="#648b7c99";ink.lineWidth=1.4;ink.stroke(chart.ink.ripples);
+  ink.strokeStyle="#496b4c8c";ink.lineWidth=1.3;ink.stroke(chart.ink.hatches);
+  // Chart illustrations are ink decorations, independent of land connectivity.
+  for (const topic of visibleTopics) {
+    const x=topic.x*100, y=topic.y*100;
+    ink.save(); ink.translate(x,y-10); ink.scale(.9,1);
+    ink.lineWidth=1.9; ink.lineJoin="round"; ink.strokeStyle="#355c49"; ink.fillStyle="#d1cf99";
+    ink.beginPath();ink.moveTo(-34,10);ink.lineTo(-15,-11);ink.lineTo(-7,-5);ink.lineTo(4,-26);ink.lineTo(24,2);ink.lineTo(30,-3);ink.lineTo(41,11);ink.stroke();ink.fill();
+    ink.beginPath();ink.moveTo(-23,0);ink.lineTo(-15,-11);ink.lineTo(-9,-4);ink.moveTo(-4,-12);ink.lineTo(1,-11);ink.lineTo(4,-17);ink.lineTo(8,-14);ink.lineTo(12,-14);
+    ink.moveTo(4,-26);ink.lineTo(9,-5);ink.lineTo(17,9);ink.moveTo(8,-9);ink.lineTo(10,5);ink.stroke(); ink.restore();
+  }
+  if (chart.hasWords && field[cell({x:12.32,y:7.9})] < water-.7) drawBoat(ink,1228,790);
+  ink.restore();
+}
+function drawBoat(ctx,x,y) {
+  ctx.save();ctx.translate(x,y);ctx.rotate(-.08);ctx.lineJoin="round";ctx.lineWidth=2.4;ctx.strokeStyle="#426657";
+  ctx.fillStyle="#fcf4d8";ctx.beginPath();ctx.moveTo(0,-46);ctx.quadraticCurveTo(-7,-25,-27,-9);ctx.quadraticCurveTo(-17,-9,-1,-6);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(5,-38);ctx.quadraticCurveTo(14,-20,25,-9);ctx.lineTo(5,-8);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(2,-49);ctx.lineTo(2,0);ctx.stroke();
+  ctx.fillStyle="#b37651";ctx.beginPath();ctx.moveTo(-33,-3);ctx.quadraticCurveTo(-3,2,32,-7);ctx.lineTo(19,6);ctx.lineTo(-21,8);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(-32,13);ctx.quadraticCurveTo(-7,16,25,9);ctx.moveTo(-12,20);ctx.lineTo(15,17);ctx.stroke();ctx.restore();
+}
+export function position(node,x,y) {
+  node.style.left = (100*x/14) + "%"; node.style.top = (100*y/9) + "%";
+}
+export function camera(ocean, plane, onViewChange = ()=>{}) {
+  let maximum=3.5,orbit=null;
+  let zoom=1, left=0, top=0, drag=null, dragged=false;
+  let w=0,h=0;
+  const clampOffset=(offset,space,size)=>size<space ? (space-size)/2 : Math.max(space-size,Math.min(0,offset));
+  function measure() {
+    w=ocean.clientWidth;h=Math.min(ocean.clientHeight,w*.96);
+  }
+  function apply() {
+    if (!ocean.clientWidth || !ocean.clientHeight) return;
+    measure();
+    left=orbit?(ocean.clientWidth-w*zoom)/2:clampOffset(left,ocean.clientWidth,w*zoom);
+    top=orbit?(ocean.clientHeight-h*zoom)/2:clampOffset(top,ocean.clientHeight,h*zoom);
+    ocean.style.touchAction=orbit || zoom>1?"none":"pan-y";
+    document.getElementById("zoom-out").disabled=zoom===1;
+    document.getElementById("zoom-in").disabled=zoom===maximum;
+    onViewChange(zoom);
+  }
+  function scaleBy(factor,x=ocean.clientWidth/2,y=ocean.clientHeight/2) {
+    const next=Math.max(1,Math.min(maximum,zoom*factor)), change=next/zoom;
+    left=x-(x-left)*change; top=y-(y-top)*change; zoom=next; apply();
+  }
+  function reset() { zoom=1;left=top=0;apply(); }
+  document.getElementById("zoom-in").onclick=()=>scaleBy(1.4);
+  document.getElementById("zoom-out").onclick=()=>scaleBy(1/1.4);
+  document.getElementById("fit").onclick=reset;
+  ocean.addEventListener("wheel",event=>{
+    if (event.target.closest(".map-furniture,#empty-map")) return;
+    event.preventDefault();const frame=ocean.getBoundingClientRect();
+    scaleBy(event.deltaY<0?1.12:1/1.12,event.clientX-frame.left,event.clientY-frame.top);
+  },{passive:false});
+  ocean.onpointerdown=event=>{
+    dragged=false;
+    if ((!orbit && zoom===1) || event.target.closest("button,.map-furniture,#empty-map")) return;
+    drag={x:event.clientX,y:event.clientY,left,top,id:event.pointerId};
+  };
+  ocean.onpointermove=event=>{
+    if (!drag || event.pointerId!==drag.id) return;
+    const dx=event.clientX-drag.x,dy=event.clientY-drag.y;
+    if (!dragged && Math.abs(dx)+Math.abs(dy)<=4) return;
+    dragged=true;
+    if (!ocean.hasPointerCapture(event.pointerId)) ocean.setPointerCapture(event.pointerId);
+    if (orbit) {
+      const radius=.43*Math.min(w,h)*zoom;
+      orbit(dx/radius,dy/radius);
+      drag.x=event.clientX;drag.y=event.clientY;
+    } else {left=drag.left+dx;top=drag.top+dy;apply();}
+  };
+  ocean.onpointerup=ocean.onpointercancel=()=>{drag=null};
+  ocean.onpointerleave=()=>{if (!dragged) drag=null;};
+  new ResizeObserver(apply).observe(ocean);
+  function watchDpr() {
+    const media=matchMedia("(resolution: "+window.devicePixelRatio+"dppx)");
+    media.addEventListener("change",()=>{watchDpr();apply();},{once:true});
+  }
+  watchDpr();
+  function present() {
+    plane.style.height=h+"px";
+    plane.style.transform = 'translate('+left+'px,'+top+'px) scale('+zoom+')';
+    plane.style.setProperty("--inverse",1/zoom);
+  }
+  return {reset, present, setMaximum(value){maximum=value;}, setOrbit(handler){orbit=handler;apply();}, get zoom(){return zoom;},
+    get frame(){return {w,h,left,top,zoom};}, wasDragged:()=>dragged, center(point, atZoom=maximum>4?4:1.65) {
+    measure();
+    zoom=atZoom;left=ocean.clientWidth/2-w*zoom*point.x/14;top=ocean.clientHeight/2-h*zoom*point.y/9;apply();
+  }};
+}
