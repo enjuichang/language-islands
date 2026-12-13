@@ -1,4 +1,5 @@
 import {levels, reference} from "./reference.js";
+import {t} from "./i18n.js";
 
 export const fields = ["word","reading","en","zh_Hant","jlpt","status","studied_on","kind"];
 const text = value => String(value ?? "").trim();
@@ -28,18 +29,18 @@ export function parseTable(input) {
       values = []; value = "";
     } else value += char;
   }
-  if (quoted) throw Error("A quoted field is missing its closing quotation mark.");
+  if (quoted) throw Error(t("csv.unclosedQuote"));
   values.push(value);
   if (values.some(v => v.trim())) rows.push(values);
   if (!rows.length) return [];
   const names = rows[0].map(v => v.trim());
   if (!names.includes("word")) {
-    if (rows.some(row => row.length !== 1)) throw Error("Include a word column in the first row.");
+    if (rows.some(row => row.length !== 1)) throw Error(t("csv.wordColumn"));
     return rows.map(([word]) => ({word}));
   }
-  if (new Set(names).size !== names.length) throw Error("Each column needs a different name.");
+  if (new Set(names).size !== names.length) throw Error(t("csv.duplicateColumn"));
   return rows.slice(1).map((row, i) => {
-    if (row.length > names.length) throw Error("Too many columns in record " + (i + 2) + ".");
+    if (row.length > names.length) throw Error(t("csv.tooManyColumns", {n: i + 2}));
     return Object.fromEntries(names.map((name, j) => [name, text(row[j])]));
   });
 }

@@ -2,6 +2,7 @@ import http from "node:http";
 import {readFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
 import {resolve, extname, sep} from "node:path";
+import {localeFromPath, localizeHtml} from "../site/i18n.js";
 
 const root = fileURLToPath(new URL("../site/", import.meta.url));
 const mime = {".html":"text/html", ".js":"application/javascript", ".css":"text/css", ".svg":"image/svg+xml", ".csv":"text/csv", ".json":"application/json"};
@@ -19,6 +20,13 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, {"content-type":"application/json; charset=utf-8", "cache-control":"no-store",
         "cross-origin-resource-policy":"same-origin", "x-content-type-options":"nosniff"});
       res.end(bytes); return;
+    }
+    // Language folders are rendered from index.html, as the build does.
+    const code = localeFromPath(url.pathname);
+    if (code) {
+      const html = localizeHtml(await readFile(resolve(root, "index.html"), "utf8"), code);
+      res.writeHead(200, {"content-type":"text/html; charset=utf-8", "cache-control":"no-store"});
+      res.end(html); return;
     }
     const path = resolve(root, "." + decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname));
     if (!path.startsWith(resolve(root) + sep)) throw new Error();

@@ -4,23 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f7f0">
-  <meta name="description" content="Explore how related Japanese words raise islands and form land bridges in a personal vocabulary atlas.">
+  <meta name="description" content="Explore how related Japanese words raise islands and form land bridges in a personal vocabulary atlas." data-i18n-attr="content:meta.description">
   <link rel="icon" href="./seal.svg">
   <link rel="stylesheet" href="./styles.css">
-  <title>Kotoba Islands · Vocabulary atlas</title>
+  <link rel="alternate" hreflang="en" href="./">
+  <link rel="alternate" hreflang="zh-Hant" href="./zh-hant/">
+  <link rel="alternate" hreflang="ja" href="./ja/">
+  <title data-i18n="meta.title">Kotoba Islands · Vocabulary atlas</title>
 </head>
 <body>
-<a class="skip" href="#main">Skip to atlas</a>
+<a class="skip" href="#main" data-i18n="nav.skip">Skip to atlas</a>
 <header class="masthead">
   <div class="mast-inner">
-    <a class="brand" href="./"><img src="./seal.svg" alt=""><span>Kotoba Islands<small lang="ja">ことば諸島</small></span></a>
-    <nav aria-label="Atlas views"><button id="nav-map" aria-current="page">Atlas</button><button id="nav-words">Vocabulary</button><button id="nav-settings">Settings</button></nav>
+    <a class="brand" href="./"><img src="./seal.svg" alt=""><span><span class="brand-name" lang="en" data-i18n="brand.name" data-i18n-lang="brand.name.lang">Kotoba Islands</span><small lang="ja" data-i18n="brand.sub" data-i18n-lang="brand.sub.lang">ことば諸島</small></span></a>
+    <nav aria-label="Atlas views" data-i18n-attr="aria-label:nav.label"><button id="nav-map" aria-current="page" data-i18n="nav.atlas">Atlas</button><button id="nav-words" data-i18n="nav.vocabulary">Vocabulary</button><button id="nav-settings" data-i18n="nav.settings">Settings</button></nav>
+    <label class="language-switch"><span class="sr" data-i18n="language.label">Language</span><select id="language" class="language-select"><option value="en" lang="en">English</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option><option value="ja" lang="ja">日本語</option></select></label>
   </div>
 </header>
 <main id="main">
   <div id="notice" role="status"></div>
-  <section id="atlas" aria-label="Vocabulary atlas">
-    <div class="ocean" id="ocean" role="group" tabindex="0" aria-label="Vocabulary island map. Drag or use arrow keys to pan the 2D chart or turn the globe. Zoom in to explore subtopics and words.">
+  <section id="atlas" aria-label="Vocabulary atlas" data-i18n-attr="aria-label:atlas.label">
+    <div class="ocean" id="ocean" role="group" tabindex="0" aria-label="Vocabulary island map. Drag or use arrow keys to pan the 2D chart or turn the globe. Zoom in to explore subtopics and words." data-i18n-attr="aria-label:atlas.map">
       <canvas id="terrain" aria-hidden="true"></canvas>
       <canvas id="relief" aria-hidden="true" hidden></canvas>
       <canvas id="previous-surface" aria-hidden="true" hidden></canvas>
@@ -28,60 +32,61 @@
       <div id="plane"><div id="marks"></div></div>
       <div id="word-labels"></div>
       <div class="map-tools map-furniture">
-        <label><span class="sr">Map mode</span><select id="color-mode"><option value="terrain">Terrain</option><option value="proficiency">Proficiency</option><option value="jlpt">JLPT difficulty</option><option value="history">History</option></select></label>
-        <div class="dimensions" role="group" aria-label="Terrain view"><button id="flat-view" aria-pressed="true">2D</button><button id="relief-view" aria-pressed="false" title="3D globe">Globe</button></div>
+        <label><span class="sr" data-i18n="mode.label">Map mode</span><select id="color-mode"><option value="terrain" data-i18n="mode.terrain">Terrain</option><option value="proficiency" data-i18n="mode.proficiency">Proficiency</option><option value="jlpt" data-i18n="mode.jlpt">JLPT difficulty</option><option value="history" data-i18n="mode.history">History</option></select></label>
+        <div class="dimensions" role="group" aria-label="Terrain view" data-i18n-attr="aria-label:projection.label"><button id="flat-view" aria-pressed="true" data-i18n="projection.flat">2D</button><button id="relief-view" aria-pressed="false" title="3D globe" data-i18n="projection.globe" data-i18n-attr="title:projection.globe.title">Globe</button></div>
       </div>
-      <div class="compass map-furniture" aria-hidden="true"><span>N</span><i></i></div>
-      <div class="map-controls map-furniture"><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-out" aria-label="Zoom out">−</button><button id="fit" aria-label="Fit world" title="Fit world">⛶</button><button id="turn-left" aria-label="Rotate left" title="Rotate left" hidden>↶</button><button id="turn-right" aria-label="Rotate right" title="Rotate right" hidden>↷</button></div>
-      <div class="map-key map-furniture"><span id="terrain-key" class="legend"><i></i> Sea <i></i> Shore <i></i> Peak</span><div id="theme-key" hidden><strong id="theme-title"></strong><div id="theme-scale"></div><div id="theme-special"></div><small id="historical-stage" hidden>Stages from latest import</small></div><span id="history-key" hidden>New land</span></div>
-      <section id="history-player" class="map-furniture" aria-label="Island history" hidden>
+      <div class="compass map-furniture" aria-hidden="true"><span data-i18n="compass.north">N</span><i></i></div>
+      <div class="map-controls map-furniture"><button id="zoom-in" aria-label="Zoom in" data-i18n-attr="aria-label:controls.zoomIn">+</button><button id="zoom-out" aria-label="Zoom out" data-i18n-attr="aria-label:controls.zoomOut">−</button><button id="fit" aria-label="Fit world" title="Fit world" data-i18n-attr="aria-label:controls.fit;title:controls.fit">⛶</button><button id="turn-left" aria-label="Rotate left" title="Rotate left" data-i18n-attr="aria-label:controls.rotateLeft;title:controls.rotateLeft" hidden>↶</button><button id="turn-right" aria-label="Rotate right" title="Rotate right" data-i18n-attr="aria-label:controls.rotateRight;title:controls.rotateRight" hidden>↷</button></div>
+      <div class="map-key map-furniture"><span id="terrain-key" class="legend"><i></i> <span data-i18n="legend.sea">Sea</span> <i></i> <span data-i18n="legend.shore">Shore</span> <i></i> <span data-i18n="legend.peak">Peak</span></span><div id="theme-key" hidden><strong id="theme-title"></strong><div id="theme-scale"></div><div id="theme-special"></div><small id="historical-stage" data-i18n="legend.latestStages" hidden>Stages from latest import</small></div><span id="history-key" data-i18n="legend.newLand" hidden>New land</span></div>
+      <section id="history-player" class="map-furniture" aria-label="Island history" data-i18n-attr="aria-label:history.label" hidden>
         <div class="history-toolbar">
-          <div class="replay-heading"><span id="history-scope">World history</span><button id="whole-history" hidden>Show world</button></div>
+          <div class="replay-heading"><span id="history-scope" data-i18n="history.world">World history</span><button id="whole-history" data-i18n="history.showWorld" hidden>Show world</button></div>
           <div class="replay-summary"><strong id="history-date"></strong><span id="history-totals"></span></div>
           <div class="replay-controls">
-            <span class="activity-key">Study days</span>
-            <label class="milestone-key"><select id="history-milestones" aria-label="Jump to a milestone"><option value="">Milestones</option></select></label>
-            <button id="history-prev" aria-label="Previous study date">‹</button><button id="history-play">Play</button><button id="history-next" aria-label="Next study date">›</button>
-            <select id="history-speed" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+            <span class="activity-key" data-i18n="history.studyDays">Study days</span>
+            <label class="milestone-key"><select id="history-milestones" aria-label="Jump to a milestone" data-i18n-attr="aria-label:history.jump"><option value="" data-i18n="history.milestones">Milestones</option></select></label>
+            <button id="history-prev" aria-label="Previous study date" data-i18n-attr="aria-label:history.previous">‹</button><button id="history-play" data-i18n="history.play">Play</button><button id="history-next" aria-label="Next study date" data-i18n-attr="aria-label:history.next">›</button>
+            <select id="history-speed" aria-label="Playback speed" data-i18n-attr="aria-label:history.speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
           </div>
         </div>
         <div class="history-ruler">
-          <button id="history-start" aria-label="Show starting collection">Start</button>
+          <button id="history-start" aria-label="Show starting collection" data-i18n="history.start" data-i18n-attr="aria-label:history.start.label">Start</button>
           <div class="history-chart" id="history-chart">
             <div class="history-ink" aria-hidden="true"><div id="history-ticks"></div><div id="history-marks"></div><i id="history-cursor" hidden></i></div>
-            <input id="history-scrub" type="range" min="0" max="0" value="0" step="1" aria-label="History date" aria-describedby="history-change">
+            <input id="history-scrub" type="range" min="0" max="0" value="0" step="1" aria-label="History date" data-i18n-attr="aria-label:history.date" aria-describedby="history-change">
           </div>
         </div>
         <div id="history-callout"><strong id="history-callout-date" aria-hidden="true"></strong><p id="history-change"></p></div>
       </section>
-      <aside id="inspector" class="inspector map-furniture" aria-label="Field notes" hidden>
-        <div class="strip"><h2>Field notes</h2><button id="close-notes" aria-label="Close field notes">×</button></div>
+      <aside id="inspector" class="inspector map-furniture" aria-label="Field notes" data-i18n-attr="aria-label:notes.title" hidden>
+        <div class="strip"><h2 data-i18n="notes.title">Field notes</h2><button id="close-notes" aria-label="Close field notes" data-i18n-attr="aria-label:notes.close">×</button></div>
         <div id="word-detail"></div>
       </aside>
-      <div id="empty-map" hidden><strong>Your atlas starts here</strong><p>Add a studied word to place your first marker.</p><button id="empty-add">Add word</button></div>
+      <div id="empty-map" hidden><strong data-i18n="empty.title">Your atlas starts here</strong><p data-i18n="empty.body">Add a studied word to place your first marker.</p><button id="empty-add" data-i18n="empty.add">Add word</button></div>
     </div>
   </section>
   <section id="settings-view" class="subpage" hidden>
-    <div class="intro"><h1>Atlas settings</h1></div>
+    <div class="intro"><h1 data-i18n="settings.title">Atlas settings</h1></div>
     <div class="settings-panel">
-      <div class="settings-row"><div><h2>Collection</h2><p id="map-totals"></p><p id="area"></p></div>
-        <label class="collection-select"><span class="sr">Collection</span><select id="collection"><option value="sample">Sample atlas</option><option value="personal">My collection</option></select></label></div>
-      <div class="settings-row"><div><h2><label for="geography">Geography</label></h2><p>Semantic continents group Bunpro definitions into neighborhoods of related meanings.</p></div><select id="geography"><option value="continents">Semantic continents</option><option value="islands">Original islands</option><option value="orthographic-ridges-v1">Orthographic islands</option></select></div>
-      <div class="settings-row"><div><h2>JLPT highlight</h2><p>Emphasize words at one level on the map.</p></div><label class="map-level"><span class="sr">Highlight JLPT level on map</span><select id="map-level"><option value="">All JLPT levels</option></select></label></div>
-      <div class="history"><div class="instrument-title"><h2>Study timeline</h2><span id="date-info"></span></div><div id="timeline" aria-label="Study timeline"></div><p id="change"></p><p id="stage-timing" hidden>Proficiency uses the latest imported Bunpro stage at every date.</p><button id="open-map-history" class="edit-link">Explore this date on the map</button></div>
-      <div class="water"><div class="instrument-title"><h2><label for="water">Waterline</label></h2><output id="water-value" for="water"></output></div><input id="water" type="range" min="1.1" max="4.0" step="0.05" value="2.6"><div class="water-foot"><span>Lower</span><button id="reset">Reset</button><span>Higher</span></div></div>
+      <div class="settings-row"><div><h2 data-i18n="settings.collection">Collection</h2><p id="map-totals"></p><p id="area"></p></div>
+        <label class="collection-select"><span class="sr" data-i18n="settings.collection">Collection</span><select id="collection"><option value="sample" data-i18n="collection.sample">Sample atlas</option><option value="personal" data-i18n="collection.personal">My collection</option></select></label></div>
+      <div class="settings-row"><div><h2><label for="geography" data-i18n="settings.geography">Geography</label></h2><p data-i18n="settings.geography.help">Semantic continents group Bunpro definitions into neighborhoods of related meanings.</p></div><select id="geography"><option value="continents" data-i18n="geography.continents">Semantic continents</option><option value="islands" data-i18n="geography.islands">Original islands</option><option value="orthographic-ridges-v1" data-i18n="geography.orthographic">Orthographic islands</option></select></div>
+      <div class="settings-row"><div><h2 data-i18n="settings.highlight">JLPT highlight</h2><p data-i18n="settings.highlight.help">Emphasize words at one level on the map.</p></div><label class="map-level"><span class="sr" data-i18n="settings.highlight.label">Highlight JLPT level on map</span><select id="map-level"><option value="" data-i18n="settings.highlight.all">All JLPT levels</option></select></label></div>
+      <div class="settings-row"><div><h2><label for="settings-language" data-i18n="settings.language">Language</label></h2><p data-i18n="settings.language.help">Controls, labels and field notes. Headwords stay in Japanese.</p></div><select id="settings-language" class="language-select"><option value="en" lang="en">English</option><option value="zh-Hant" lang="zh-Hant">繁體中文</option><option value="ja" lang="ja">日本語</option></select></div>
+      <div class="history"><div class="instrument-title"><h2 data-i18n="timeline.title">Study timeline</h2><span id="date-info"></span></div><div id="timeline" aria-label="Study timeline" data-i18n-attr="aria-label:timeline.title"></div><p id="change"></p><p id="stage-timing" data-i18n="timeline.stageTiming" hidden>Proficiency uses the latest imported Bunpro stage at every date.</p><button id="open-map-history" class="edit-link" data-i18n="timeline.explore">Explore this date on the map</button></div>
+      <div class="water"><div class="instrument-title"><h2><label for="water" data-i18n="water.title">Waterline</label></h2><output id="water-value" for="water"></output></div><input id="water" type="range" min="1.1" max="4.0" step="0.05" value="2.6"><div class="water-foot"><span data-i18n="water.lower">Lower</span><button id="reset" data-i18n="water.reset">Reset</button><span data-i18n="water.higher">Higher</span></div></div>
     </div>
-    <footer><button id="guide">How to read the atlas</button><button id="return-map">Return to atlas</button></footer>
+    <footer><button id="guide" data-i18n="guide.open">How to read the atlas</button><button id="return-map" data-i18n="settings.return">Return to atlas</button></footer>
   </section>
   <section id="index-view" class="subpage" hidden>
-    <div class="intro"><h1>Vocabulary index</h1><button id="add" class="primary">＋ Add word</button></div>
-    <div class="index-tools"><label>Find a word<input id="query" type="search" placeholder="Japanese, kana, English or 繁體中文"></label>
-      <label>JLPT level<select id="level-filter"><option value="">All levels</option></select></label>
-      <button id="import-open">Import words</button><button id="export">Export CSV</button></div>
+    <div class="intro"><h1 data-i18n="index.title">Vocabulary index</h1><button id="add" class="primary" data-i18n="index.add">＋ Add word</button></div>
+    <div class="index-tools"><label><span data-i18n="index.find">Find a word</span><input id="query" type="search" placeholder="Japanese, kana, English or 繁體中文" data-i18n-attr="placeholder:index.placeholder"></label>
+      <label><span data-i18n="index.level">JLPT level</span><select id="level-filter"><option value="" data-i18n="index.allLevels">All levels</option></select></label>
+      <button id="import-open" data-i18n="index.import">Import words</button><button id="export" data-i18n="index.export">Export CSV</button></div>
     <div class="result-count" id="result-count" aria-live="polite"></div>
     <div id="word-list"></div>
   </section>
 </main>
-<dialog id="modal"><div class="modal-head"><h2 id="modal-title"></h2><button id="close-modal" aria-label="Close dialog">×</button></div><div id="modal-body"></div></dialog>
+<dialog id="modal"><div class="modal-head"><h2 id="modal-title"></h2><button id="close-modal" aria-label="Close dialog" data-i18n-attr="aria-label:modal.close">×</button></div><div id="modal-body"></div></dialog>
 <script type="module" src="./app.js"></script>
 </body></html>
