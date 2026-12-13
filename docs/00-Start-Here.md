@@ -42,6 +42,10 @@ For the running local app, see the [full-window atlas, proficiency colors, 3D te
 | [06 · Engineering](06-Engineering.md) | Specify the local app, data model, API operations, rendering and recovery. |
 | [07 · Build and tests](07-Build-and-Tests.md) | Deliver the work in stages, with acceptance tests and a repeatable walkthrough. |
 | [08 · Sharper atlas zoom](08-Zoom-Resolution.md) | Trace and select a shoreline at maximum zoom in 2D and on the globe. |
+| [12 · History in every mode](12-History-in-Every-Mode.md) | Turn History on over Terrain, Proficiency or JLPT difficulty instead of as a separate mode. |
+| [13 · Flat map bounds](13-Flat-Map-Bounds.md) | Pan sideways forever, stop at a visible top and bottom border, and rename 2D to Flat. |
+| [14 · Traditional Chinese and Japanese](14-Traditional-Chinese-and-Japanese.md) | Localize the whole app with one message layer, per-language gloss order and CJK typography. |
+| [15 · Your own Bunpro map](15-Bring-Your-Own-Bunpro-Key.md) | Let a visitor paste a Bunpro key, handle CORS, keep the key in the browser and place words with a catalog layout. |
 
 The local Bunpro atlas opens in **Semantic continents**. Select a word for its eight closest studied meanings and their distances. The separate **Orthographic islands** option in Settings explores shared written forms. Select land in **Proficiency** to see the local Bunpro stage mean. Switch to **JLPT difficulty** to see the level distribution around the same spot. [Spelling layout](09-Orthography-and-Climate.md) · [Reading the two maps](10-Proficiency-and-JLPT-Maps.md)
 
