@@ -14,7 +14,7 @@ const customDomain = "language-islands.ericenjuicha.ng";
 const keyStorage = "kotoba-islands/bunpro-key";
 // Language folders such as /ja/ set data-root so shared files resolve from the site root.
 const fromRoot = name => new URL(name, new URL(document.documentElement.dataset.root || "./", location.href));
-const local = () => ["127.0.0.1", "localhost"].includes(location.hostname);
+export const local = () => ["127.0.0.1", "localhost"].includes(location.hostname);
 export const keyBase = () => local() ? new URL("/bunpro/", location.origin).href : bunproAllowsBrowsers ? bunproBase : null;
 // A github.io origin is shared by every Pages site of the account, so never store a key there.
 export const rememberAllowed = () => location.hostname === customDomain;
@@ -37,9 +37,13 @@ async function store(mode, action) {
     });
   } finally { db.close(); }
 }
-export const loadSnapshot = () => store("readonly", s => s.get("snapshot")).catch(() => undefined);
-const saveSnapshot = snapshot => store("readwrite", s => s.put(snapshot, "snapshot"));
-const deleteSnapshot = () => store("readwrite", s => s.delete("snapshot"));
+// One store holds every service's snapshot: "snapshot" is Bunpro's, and other services use their name.
+export const loadSaved = name => store("readonly", s => s.get(name)).catch(() => undefined);
+export const saveSaved = (name, snapshot) => store("readwrite", s => s.put(snapshot, name));
+export const deleteSaved = name => store("readwrite", s => s.delete(name));
+export const loadSnapshot = () => loadSaved("snapshot");
+const saveSnapshot = snapshot => saveSaved("snapshot", snapshot);
+const deleteSnapshot = () => deleteSaved("snapshot");
 // Each import's stages are logged beside the snapshot, so History can later show real stage change.
 // Reading for display tolerates errors; reading before a write does not, so a failed read
 // never replaces the stored history with a single import.
@@ -81,7 +85,7 @@ export const summary = map => {
   return t("myBunpro.summary", {n:placed + waiting, placed, waiting});
 };
 // A thrown error's message in the page language. Errors without a key keep their English text.
-const explain = error => error instanceof SyntaxError ? t("myBunpro.error.notJson") :
+export const explain = error => error instanceof SyntaxError ? t("myBunpro.error.notJson") :
   error?.i18n ? t(...error.i18n) : error?.message || t("myBunpro.error.generic");
 const stageKeys = {beginner:"stage.beginner", adept:"stage.adept", seasoned:"stage.seasoned", expert:"stage.expert", master:"stage.master"};
 function progressText(info) {
