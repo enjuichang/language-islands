@@ -328,5 +328,23 @@ export default {
   "image.footer": "Kotoba Islands · {collection}",
   "notice.imageFailed": "The map image could not be saved in this browser.",
   "meta.ogLocale": "en_US",
-  "meta.imageAlt": "A sea chart of Japanese vocabulary islands, grouped into six semantic continents."
+  "meta.imageAlt": "A sea chart of Japanese vocabulary islands, grouped into six semantic continents.",
+
+  "weak.open": "Weak spots",
+  "weak.kicker": "Proficiency",
+  "weak.title": "Weak spots",
+  "weak.help": "Places with the most Beginner and Adept words.",
+  "weak.count": "{n} of {total} words to review",
+  "weak.study": "Study these words",
+  "weak.focus": "{n} words to review in {place}",
+  "weak.none": "No Beginner or Adept words on the map.",
+  "index.showAll": "Show all words",
+  "history.compare": "Compare with an earlier date",
+  "history.compareOff": "Compare…",
+  "compare.divider": "Compare divider",
+  "compare.position": "{before} on the left, {after} on the right",
+  "history.record": "Record",
+  "history.recordTitle": "Save the replay as a video",
+  "history.recording": "Recording {n}/{total}",
+  "notice.recordFailed": "The replay could not be recorded in this browser."
 };

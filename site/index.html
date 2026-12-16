@@ -39,6 +39,7 @@
     <div class="ocean" id="ocean" role="group" tabindex="0" aria-label="Vocabulary island map. Drag or use arrow keys to pan the flat map or turn the globe. Zoom in to explore subtopics and words." data-i18n-attr="aria-label:atlas.map">
       <canvas id="terrain" aria-hidden="true"></canvas>
       <canvas id="relief" aria-hidden="true" hidden></canvas>
+      <canvas id="compare-surface" aria-hidden="true" hidden></canvas>
       <canvas id="previous-surface" aria-hidden="true" hidden></canvas>
       <canvas id="word-ink" aria-hidden="true"></canvas>
       <div id="plane"><div id="marks"></div></div>
@@ -50,9 +51,10 @@
         <div class="map-search" role="search"><label><span class="sr" data-i18n="search.label">Find on the map</span><input id="map-search" type="search" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-controls="map-search-results" aria-expanded="false" placeholder="Find a word or place" data-i18n-attr="placeholder:search.placeholder"></label>
           <div id="map-search-results" aria-label="Search results" data-i18n-attr="aria-label:search.results" hidden></div></div>
       </div>
+      <div id="compare-divider" class="compare-divider map-furniture" role="slider" tabindex="0" aria-label="Compare divider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" data-i18n-attr="aria-label:compare.divider" hidden><span id="compare-before" class="compare-date before"></span><i></i><span id="compare-after" class="compare-date after"></span></div>
       <div class="compass map-furniture" aria-hidden="true"><span data-i18n="compass.north">N</span><i></i></div>
       <div class="map-controls map-furniture"><button id="zoom-in" aria-label="Zoom in" data-i18n-attr="aria-label:controls.zoomIn">+</button><button id="zoom-out" aria-label="Zoom out" data-i18n-attr="aria-label:controls.zoomOut">−</button><button id="fit" aria-label="Fit world" title="Fit world" data-i18n-attr="aria-label:controls.fit;title:controls.fit">⛶</button><button id="turn-left" aria-label="Rotate left" title="Rotate left" data-i18n-attr="aria-label:controls.rotateLeft;title:controls.rotateLeft" hidden>↶</button><button id="turn-right" aria-label="Rotate right" title="Rotate right" data-i18n-attr="aria-label:controls.rotateRight;title:controls.rotateRight" hidden>↷</button><button id="save-image" aria-label="Save map image" title="Save map image" data-i18n-attr="aria-label:controls.saveImage;title:controls.saveImage"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-4-4 4 4 4-4M4 14v2.5h12V14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
-      <div class="map-key map-furniture"><span id="terrain-key" class="legend"><i></i> <span data-i18n="legend.sea">Sea</span> <i></i> <span data-i18n="legend.shore">Shore</span> <i></i> <span data-i18n="legend.peak">Peak</span></span><div id="theme-key" hidden><strong id="theme-title"></strong><div id="theme-scale"></div><div id="theme-special"></div><small id="historical-stage" data-i18n="legend.latestStages" hidden>Stages from latest import</small></div><span id="history-key" data-i18n="legend.newLand" hidden>New land</span></div>
+      <div class="map-key map-furniture"><span id="terrain-key" class="legend"><i></i> <span data-i18n="legend.sea">Sea</span> <i></i> <span data-i18n="legend.shore">Shore</span> <i></i> <span data-i18n="legend.peak">Peak</span></span><div id="theme-key" hidden><strong id="theme-title"></strong><div id="theme-scale"></div><div id="theme-special"></div><small id="historical-stage" data-i18n="legend.latestStages" hidden>Stages from latest import</small><button id="weak-spots" type="button" class="edit-link" data-i18n="weak.open" hidden>Weak spots</button></div><span id="history-key" data-i18n="legend.newLand" hidden>New land</span></div>
       <section id="history-player" class="map-furniture" aria-label="Island history" data-i18n-attr="aria-label:history.label" hidden>
         <div class="history-toolbar">
           <div class="replay-heading"><span id="history-scope" data-i18n="history.world">World history</span><button id="whole-history" data-i18n="history.showWorld" hidden>Show world</button></div>
@@ -62,6 +64,8 @@
             <label class="milestone-key"><select id="history-milestones" aria-label="Jump to a milestone" data-i18n-attr="aria-label:history.jump"><option value="" data-i18n="history.milestones">Milestones</option></select></label>
             <button id="history-prev" aria-label="Previous study date" data-i18n-attr="aria-label:history.previous">‹</button><button id="history-play" data-i18n="history.play">Play</button><button id="history-next" aria-label="Next study date" data-i18n-attr="aria-label:history.next">›</button>
             <select id="history-speed" aria-label="Playback speed" data-i18n-attr="aria-label:history.speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+            <select id="history-compare" aria-label="Compare with an earlier date" data-i18n-attr="aria-label:history.compare"></select>
+            <button id="history-record" type="button" title="Save the replay as a video" data-i18n="history.record" data-i18n-attr="title:history.recordTitle">Record</button>
           </div>
         </div>
         <div class="history-ruler">
@@ -125,6 +129,7 @@
     <div class="index-tools"><label><span data-i18n="index.find">Find a word</span><input id="query" type="search" placeholder="Japanese, kana, English or 繁體中文" data-i18n-attr="placeholder:index.placeholder"></label>
       <label><span data-i18n="index.level">JLPT level</span><select id="level-filter"><option value="" data-i18n="index.allLevels">All levels</option></select></label>
       <button id="import-open" data-i18n="index.import">Import words</button><button id="export" data-i18n="index.export">Export CSV</button></div>
+    <div class="index-focus" id="index-focus" hidden><span id="index-focus-label"></span> <button id="index-focus-clear" type="button" class="edit-link" data-i18n="index.showAll">Show all words</button></div>
     <div class="result-count" id="result-count" aria-live="polite"></div>
     <div id="word-list"></div>
   </section>

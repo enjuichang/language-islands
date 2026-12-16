@@ -67,21 +67,21 @@ export function globeSea(ctx,w,h) {
   for (const [stop,color] of [[0,"#24444d"],[.42,"#132d38"],[.79,"#0a1c28"],[1,"#081822"]]) sea.addColorStop(stop,color);
   ctx.fillStyle=sea;ctx.fillRect(0,0,w,h);
 }
-// Returns a PNG blob. The image is at the screen's pixel density, capped at 2.
+// Draws the map onto canvas, which must already be sized for the map plus its footer at scale.
 // background is a color or a painter (ctx, width, height). Each canvas may carry a CSS filter.
-export async function mapImage({ocean,canvases,labels,pins,footer,background="#c6ddd4"}) {
-  const origin=ocean.getBoundingClientRect(),scale=Math.min(2,window.devicePixelRatio||1);
-  const footerHeight=Math.round(footer?34:0);
-  const canvas=document.createElement("canvas");
-  canvas.width=Math.round(origin.width*scale);canvas.height=Math.round((origin.height+footerHeight)*scale);
+export function drawMap(canvas,{ocean,canvases,labels=[],pins=[],footer,background="#c6ddd4",scale=1}) {
+  const origin=ocean.getBoundingClientRect();
   const ctx=canvas.getContext("2d");
-  ctx.scale(scale,scale);
+  ctx.setTransform(scale,0,0,scale,0,0);
   if (typeof background==="function") background(ctx,origin.width,origin.height);
   else {ctx.fillStyle=background;ctx.fillRect(0,0,origin.width,origin.height);}
   for (const entry of canvases) {
-    const {canvas:layer,filter="none"}=entry instanceof HTMLCanvasElement?{canvas:entry}:entry;
+    const {canvas:layer,filter="none",clip=null}=entry instanceof HTMLCanvasElement?{canvas:entry}:entry;
     if (layer.hidden || !layer.width) continue;
-    ctx.save();ctx.filter=filter;ctx.drawImage(layer,0,0,origin.width,origin.height);ctx.restore();
+    ctx.save();
+    // clip is the visible [from, to] share of the width, for the compare view's two sides.
+    if (clip!==null) {ctx.beginPath();ctx.rect(origin.width*clip[0],0,origin.width*(clip[1]-clip[0]),origin.height);ctx.clip();}
+    ctx.filter=filter;ctx.drawImage(layer,0,0,origin.width,origin.height);ctx.restore();
   }
   for (const pin of pins) if (pin.getClientRects().length) drawPin(ctx,pin,origin);
   for (const label of labels) {
@@ -99,5 +99,18 @@ export async function mapImage({ocean,canvases,labels,pins,footer,background="#c
     ctx.textAlign="right";ctx.fillStyle="#56665c";ctx.font='13px -apple-system,"Segoe UI",sans-serif';
     ctx.fillText(footer.right,origin.width-14,origin.height+footerHeight/2);
   }
+}
+export const footerHeight=34;
+// A canvas the size of the map and its footer, at the screen's pixel density capped at 2.
+export function mapCanvas(ocean,withFooter=true) {
+  const origin=ocean.getBoundingClientRect(),scale=Math.min(2,window.devicePixelRatio||1);
+  const canvas=document.createElement("canvas");
+  canvas.width=Math.round(origin.width*scale);canvas.height=Math.round((origin.height+(withFooter?footerHeight:0))*scale);
+  return {canvas,scale};
+}
+// Returns a PNG blob of the map as it is on screen.
+export async function mapImage(options) {
+  const {canvas,scale}=mapCanvas(options.ocean,Boolean(options.footer));
+  drawMap(canvas,{...options,scale});
   return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(Error("PNG encoding failed")),"image/png"));
 }

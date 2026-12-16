@@ -11,8 +11,9 @@ import {bindVocabularyIndex} from "./vocabulary-index.js";
 import {bindMapSearch} from "./map-search.js";
 import {speakButton, onVoicesChanged} from "./speech.js";
 import {bindCoach} from "./coach.js";
+import {weakSpots} from "./weak-spots.js";
 import {drawHistoryMarks as drawRulerMarks, drawHistoryTicks as drawRulerTicks, positionHistoryCursor as positionRulerCursor} from "./history-player.js";
-import {mapImage, globeSea} from "./save-image.js";
+import {mapImage, globeSea, drawMap, mapCanvas} from "./save-image.js";
 import {readShareState, writeShareState, wordId, findWord} from "./share-state.js";
 import {key, placed, datesFor, atDate, undoBatch} from "./collection.js";
 import {density, islands, coastChanges, reachesFootprint, cell, width as gridWidth, scale} from "./terrain.js";
@@ -194,6 +195,9 @@ function setCollection(type, latest=true, nextGeography=null, remember=true) {
   pauseReplay();
   replay=continuingHistory?{scope:null,returnDate:continuingHistory.returnDate,timer:0}:null;
   const same=collection===type;
+  compare.surface=null;
+  if (recording) recording.cancelled=true;
+  if (!replay) compare.date=null;
   if (!same) {
     sessionWaterlines.set(collection,waterline);
     waterline=sessionWaterlines.get(type)??defaultWaterline(type);
@@ -312,6 +316,7 @@ function renderSurface() {
       special.append(fresh);
     }
     $("historical-stage").hidden=!stage || !isBunpro(collection) || date===dates.at(-1);
+    $("weak-spots").hidden=!stage || !active.some(word=>rankOf(word)>=0);
   }
   renderProjection();
 }
@@ -337,11 +342,23 @@ function renderProjection(moving=false) {
     const canvas=$("relief");
     sizeCanvas(canvas,bufferSize(viewport,dpr,moving?movingBudget:settledPixels));
     surface=drawGlobe(canvas,globe,{theme,newLand},facing,frame,viewport);
+    if (comparing()) {
+      const earlier=compareSurface(),layer=$("compare-surface");
+      earlier.globe??=globeMesh(earlier.field,waterline,slopeScale(),continental);
+      sizeCanvas(layer,{w:canvas.width,h:canvas.height});
+      drawGlobe(layer,earlier.globe,{theme:earlier.theme,newLand:null},facing,frame,viewport);
+    }
   } else {
     flatCenterX=worldPoint({x:viewport.w/2,y:0},frame).x;
     flatChart??=chartTerrain(field,land,waterline,visibleTopics,slopeScale(),theme,newLand,continental);
     sizeCanvas($("terrain"),size);paint($("terrain"),flatChart,frame,viewport);
+    if (comparing()) {
+      const earlier=compareSurface(),layer=$("compare-surface");
+      earlier.flat??=chartTerrain(earlier.field,earlier.land,waterline,[],slopeScale(),earlier.theme,null,continental);
+      sizeCanvas(layer,size);paint(layer,earlier.flat,frame,viewport);
+    }
   }
+  showCompare();
   chart.present();
   shownFrame=frame;shownViewport=viewport;
   projected=surface?new Map(active.map(w=>[w,surface.point(w)])):new Map();
@@ -614,6 +631,28 @@ function renderDetail() {
   function stageDate() {
     if (themeMode==="proficiency" && isBunpro(collection)) host.append(element("small",t("notes.latestStages"),"bunpro-meta"));
   }
+  if (selectedGroup?.weak) {
+    // Places ranked by their Beginner and Adept words, each with a way to study them.
+    const spots=orthographic?weakSpots(regions,region=>members(region.id),rankOf):weakSpots(subtopics,group=>group.words,rankOf);
+    host.append(element("span",t("weak.kicker"),"kicker"),element("h3",t("weak.title"),"headword"),element("p",t("weak.help"),"kana"));
+    stageDate();
+    const list=element("ol",undefined,"weak-spots");
+    for (const {group,weak,total} of spots) {
+      const item=element("li"),open=button("",()=>{
+        if (orthographic) exploreSpelling(group.id,group.anchors[0]);else selectSubtopic(group);
+      },"weak-place");
+      open.append(language(element("strong",group.ja),"ja"));
+      const sub=subtitle(group,orthographic?"ja":undefined);if (sub) open.append(sub);
+      open.append(element("span",t("weak.count",{n:weak.length,total}),"weak-count"));
+      const bar=element("i",undefined,"weak-bar");bar.style.setProperty("--share",String(weak.length/total));open.append(bar);
+      item.append(open,button(t("weak.study"),()=>{
+        vocabularyIndex.focus(weak,t("weak.focus",{place:placeName(group),n:weak.length}));go("index");
+      },"edit-link"));
+      list.append(item);
+    }
+    host.append(spots.length?list:element("p",t("weak.none"),"empty"));
+    return;
+  }
   if (selectedGroup?.subtopic) {
     const {ja,en,zh,continent,words}=selectedGroup.subtopic;
     host.append(element("span",t("notes.subtopic"),"kicker"),language(element("h3",ja,"headword"),"ja"));
@@ -856,8 +895,131 @@ function renderPlayer() {
   showHistoryActivity(index);
   $("history-prev").disabled=index===0;$("history-next").disabled=index===end;
   $("history-play").disabled=$("history-scrub").disabled=$("history-speed").disabled=!end;
+  $("history-record").disabled=!end || !canRecord;
+  const menu=$("history-compare");
+  menu.replaceChildren(new Option(t("history.compareOff"),"off"),
+    ...replayDates().map(day=>new Option(historyDate(day),day===""?"start":day)));
+  menu.value=compare.date===null?"off":compare.date===""?"start":compare.date;
+  if (menu.value==="") {compare.date=null;menu.value="off";}
+  if (recording) for (const node of $("history-player").querySelectorAll("button,select,input")) node.disabled=node.id!=="history-record";
   updatePlayButton();
 }
+// Compare two dates: the chosen earlier date is drawn beneath a draggable divider,
+// with the current History date to its right.
+const compare={date:null,split:.5,key:"",surface:null};
+const comparing=()=>Boolean(replay) && compare.date!==null && view==="atlas";
+function compareSurface() {
+  const key=[compare.date,waterline,themeMode,collection,geography,Boolean(replay?.scope)].join("|");
+  if (compare.key!==key || !compare.surface) {
+    // An island replay freezes the continent layout, so the earlier date uses the same one.
+    const words=continental && !replay?.scope?continentalWords(sourceRows(),atDate(sourceRows(),compare.date)):rows();
+    const shown=atDate(words,compare.date);
+    const theme=themeMode?distributionMap(shown,bandwidth(),continental,themeMode,true):null;
+    const field=theme?theme.field:density(shown,bandwidth(),undefined,continental);
+    compare.surface={field,theme,land:islands(field,waterline,gridWidth,continental),flat:null,globe:null};
+    compare.key=key;
+  }
+  return compare.surface;
+}
+function showCompare() {
+  const on=comparing();
+  $("compare-surface").hidden=$("compare-divider").hidden=!on;
+  $("ocean").classList.toggle("comparing",on);
+  // Current-date layers (word dots and labels, and the fade between dates) stay right of the divider.
+  const current=[$("word-ink"),$("word-labels"),$("previous-surface")];
+  if (!on) {for (const layer of current) layer.style.clipPath="";return;}
+  const percent=compare.split*100;
+  $("compare-surface").style.clipPath="inset(0 "+(100-percent)+"% 0 0)";
+  for (const layer of current) layer.style.clipPath="inset(0 0 0 "+percent+"%)";
+  $("compare-divider").style.left=percent+"%";
+  $("compare-before").textContent=historyDate(compare.date);
+  $("compare-after").textContent=historyDate(date);
+  $("compare-divider").setAttribute("aria-valuenow",String(Math.round(percent)));
+  $("compare-divider").setAttribute("aria-valuetext",t("compare.position",{before:historyDate(compare.date),after:historyDate(date)}));
+}
+function moveCompare(split) {
+  compare.split=Math.max(.02,Math.min(.98,split));
+  showCompare();
+}
+$("history-compare").onchange=event=>{
+  const value=event.target.value;
+  compare.date=value==="off"?null:value==="start"?"":value;
+  renderProjection();renderMarks();
+};
+{
+  const divider=$("compare-divider");
+  divider.addEventListener("pointerdown",event=>{
+    if (!event.isPrimary) return;
+    divider.setPointerCapture(event.pointerId);event.stopPropagation();
+  });
+  divider.addEventListener("pointermove",event=>{
+    if (!divider.hasPointerCapture(event.pointerId)) return;
+    const rect=$("ocean").getBoundingClientRect();
+    moveCompare((event.clientX-rect.left)/rect.width);
+  });
+  divider.addEventListener("keydown",event=>{
+    const step={ArrowLeft:-.05,ArrowRight:.05,Home:-1,End:1}[event.key];
+    if (step===undefined) return;
+    event.preventDefault();event.stopPropagation();moveCompare(compare.split+step);
+  });
+}
+
+// Year in islands: a short video of the History replay, one study date per beat.
+const canRecord=typeof MediaRecorder==="function" && typeof HTMLCanvasElement.prototype.captureStream==="function";
+$("history-record").hidden=!canRecord;
+let recording=null;
+// Animation frames stop in a hidden tab, so a frame wait gives up after a moment.
+const nextPaint=()=>Promise.race([new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))),
+  new Promise(resolve=>setTimeout(resolve,250))]);
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+async function recordHistory() {
+  if (recording) {recording.cancelled=true;return;}
+  const list=replayDates();
+  if (list.length<2) return;
+  pauseReplay();
+  const control=$("history-record"),returnTo=date,session={cancelled:false};
+  recording=session;
+  // Other History controls would move the date under the recording, so they wait for it.
+  const locked=[...$("history-player").querySelectorAll("button,select,input")].filter(node=>node!==control && !node.disabled);
+  locked.push($("history-toggle"),$("color-mode"),$("flat-view"),$("relief-view"));
+  for (const node of locked) node.disabled=true;
+  let recorder=null;
+  try {
+    const {canvas,scale}=mapCanvas($("ocean"));
+    const type=["video/webm;codecs=vp9","video/webm","video/mp4"].find(type=>MediaRecorder.isTypeSupported(type));
+    recorder=new MediaRecorder(canvas.captureStream(30),type?{mimeType:type}:undefined);
+    const chunks=[],stopped=new Promise(resolve=>{recorder.onstop=resolve;});
+    recorder.ondataavailable=event=>{if (event.data.size) chunks.push(event.data);};
+    showHistoryDate(0);await nextPaint();
+    drawMap(canvas,{...mapLayers(),scale});
+    recorder.start();
+    for (let i=0;i<list.length && !session.cancelled && replay && view==="atlas";i++) {
+      if (i) {showHistoryDate(i);await nextPaint();}
+      control.textContent=t("history.recording",{n:i+1,total:list.length});
+      // Each date is held for a beat, redrawn so the stream keeps producing frames.
+      const hold=i===list.length-1?1800:450;
+      for (let held=0;held<hold && !session.cancelled;held+=150) {drawMap(canvas,{...mapLayers(),scale});await sleep(150);}
+    }
+    recorder.stop();await stopped;
+    // Leaving History or the atlas mid-recording cancels it; a cut-short video is not saved.
+    if (!replay || view!=="atlas") session.cancelled=true;
+    if (!session.cancelled && chunks.length) {
+      const mime=recorder.mimeType || type || "video/webm";
+      const url=URL.createObjectURL(new Blob(chunks,{type:mime})),link=element("a");
+      link.href=url;link.download="kotoba-islands-"+collection+"-history."+(mime.includes("mp4")?"mp4":"webm");link.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
+  } catch {
+    $("notice").textContent=t("notice.recordFailed");
+  } finally {
+    if (recorder && recorder.state!=="inactive") recorder.stop();
+    for (const node of locked) node.disabled=false;
+    recording=null;control.textContent=t("history.record");
+    const index=replayDates().indexOf(returnTo);
+    if (replay && index>=0) showHistoryDate(index);
+  }
+}
+$("history-record").onclick=recordHistory;
 function syncMapControls() {
   $("color-mode").value=themeMode??"terrain";
   $("history-toggle").setAttribute("aria-pressed",String(Boolean(replay)));
@@ -872,6 +1034,7 @@ function leaveHistory() {
   if (!replay) return;
   pauseReplay();
   ({replay,date}=closeHistory({replay,date}));
+  compare.date=null;
   syncMapControls();$("inspector").hidden=true;
   refreshField();
 }
@@ -974,7 +1137,7 @@ $("whole-history").onclick=()=>{pauseReplay();replay.scope=null;chart.reset();re
 document.addEventListener("visibilitychange",()=>{if (document.hidden) pauseReplay();});
 
 function go(next, push=true) {
-  if (next!=="atlas") pauseReplay();
+  if (next!=="atlas") {pauseReplay();if (recording) recording.cancelled=true;}
   view=next;
   $("atlas").hidden=next!=="atlas";$("index-view").hidden=next!=="index";
   $("settings-view").hidden=next!=="settings";
@@ -1043,6 +1206,10 @@ function closeNotes() {
   $("zoom-in").focus();
 }
 $("close-notes").onclick=closeNotes;
+$("weak-spots").onclick=()=>{
+  pauseReplay();selectedIsland=0;selectedGroup={weak:true};$("inspector").hidden=false;
+  renderDetail();renderMarks();$("close-notes").focus();
+};
 for (const level of levels) {
   $("level-filter").add(new Option(levelName(level),level));
   $("map-level").add(new Option(levelName(level),level));
@@ -1097,22 +1264,39 @@ function flyTo(point,zoom=chart.zoom) {
 bindMapSearch({openRecord,leadGloss,tagged,subtitle,context:()=>({rows:rows(),active,continental,orthographic,regions,subtopics,visibleTopics,
   isBunpro:isBunpro(collection),
   openContinent(continent) {flyTo(continent,1);selectContinent(continent);},
-  openSpelling(region) {exploreSpelling(region.id,region);},
+  openSpelling(region) {exploreSpelling(region.id,region.anchors[0]);},
   openSubtopic(group) {selectSubtopic(group);},
   openIsland(place) {flyTo(place,Math.max(chart.zoom,wordDetailZoom));selectIsland(land.ids[cell(place)],cell(place));},
 })});
 
+// What a saved image or a recorded frame draws: the surface, the earlier date when comparing,
+// the word ink, the labels and a footer naming the collection, word count and date.
+function mapLayers() {
+  const name=$("collection").selectedOptions[0]?.textContent ?? "";
+  const surfaceLayer=tilted?{canvas:$("relief"),filter:getComputedStyle($("relief")).filter}:$("terrain");
+  const canvases=[surfaceLayer];
+  if (comparing()) canvases.push({canvas:$("compare-surface"),filter:surfaceLayer.filter,clip:[0,compare.split]});
+  // Word dots belong to the current date, so the earlier side shows only its land.
+  canvases.push(comparing()?{canvas:$("word-ink"),clip:[compare.split,1]}:$("word-ink"));
+  const shown=t("totals.words",{n:active.length})+" · "+historyDate(date);
+  const rect=$("ocean").getBoundingClientRect();
+  const rightOfDivider=node=>{
+    if (!comparing()) return true;
+    const box=node.getBoundingClientRect();
+    return box.left+box.width/2>=rect.left+rect.width*compare.split;
+  };
+  return {ocean:$("ocean"),canvases,background:tilted?globeSea:undefined,
+    labels:[...$("marks").querySelectorAll(".place"),...[...$("word-labels").children].filter(rightOfDivider)],
+    pins:[...$("marks").querySelectorAll(".pin")].filter(rightOfDivider),
+    footer:{left:t("image.footer",{collection:name}),right:comparing()?historyDate(compare.date)+" | "+shown:shown}};
+}
 // Save the map as it is on screen, with the collection, word count and date in a footer.
 $("save-image").onclick=async()=>{
   const control=$("save-image");
   control.disabled=true;
   try {
     renderProjection();renderMarks();
-    const name=$("collection").selectedOptions[0]?.textContent ?? "";
-    const surfaceLayer=tilted?{canvas:$("relief"),filter:getComputedStyle($("relief")).filter}:$("terrain");
-    const blob=await mapImage({ocean:$("ocean"),canvases:[surfaceLayer,$("word-ink")],background:tilted?globeSea:undefined,
-      labels:$("ocean").querySelectorAll("#marks .place,#word-labels > *"),pins:$("marks").querySelectorAll(".pin"),
-      footer:{left:t("image.footer",{collection:name}),right:t("totals.words",{n:active.length})+" · "+historyDate(date)}});
+    const blob=await mapImage(mapLayers());
     const url=URL.createObjectURL(blob),link=element("a");
     link.href=url;link.download="kotoba-islands-"+collection+(date?"-"+date:"")+".png";link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);

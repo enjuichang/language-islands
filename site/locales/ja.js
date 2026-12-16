@@ -328,5 +328,23 @@ export default {
   "image.footer": "ことば諸島 · {collection}",
   "notice.imageFailed": "このブラウザでは地図の画像を保存できませんでした。",
   "meta.ogLocale": "ja_JP",
-  "meta.imageAlt": "日本語の語彙が六つの意味の大陸に集まった島々の海図。"
+  "meta.imageAlt": "日本語の語彙が六つの意味の大陸に集まった島々の海図。",
+
+  "weak.open": "苦手な場所",
+  "weak.kicker": "習熟度",
+  "weak.title": "苦手な場所",
+  "weak.help": "Beginner と Adept の単語が多い場所です。",
+  "weak.count": "{total}語中{n}語が復習対象",
+  "weak.study": "これらの単語を学ぶ",
+  "weak.focus": "{place}の復習対象{n}語",
+  "weak.none": "地図に Beginner や Adept の単語はありません。",
+  "index.showAll": "すべての単語を表示",
+  "history.compare": "以前の日付と比べる",
+  "history.compareOff": "比較…",
+  "compare.divider": "比較の境界",
+  "compare.position": "左が{before}、右が{after}",
+  "history.record": "録画",
+  "history.recordTitle": "再生を動画で保存",
+  "history.recording": "録画中 {n}/{total}",
+  "notice.recordFailed": "このブラウザでは再生を録画できませんでした。"
 };
