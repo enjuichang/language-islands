@@ -328,5 +328,23 @@ export default {
   "image.footer": "詞語群島 · {collection}",
   "notice.imageFailed": "無法在此瀏覽器儲存地圖圖片。",
   "meta.ogLocale": "zh_TW",
-  "meta.imageAlt": "日語詞彙群島的海圖，依語意分為六個大陸。"
+  "meta.imageAlt": "日語詞彙群島的海圖，依語意分為六個大陸。",
+
+  "weak.open": "弱點",
+  "weak.kicker": "熟練度",
+  "weak.title": "弱點",
+  "weak.help": "Beginner 與 Adept 單字最多的地方。",
+  "weak.count": "{total} 個單字中有 {n} 個待複習",
+  "weak.study": "學習這些單字",
+  "weak.focus": "{place}中 {n} 個待複習的單字",
+  "weak.none": "地圖上沒有 Beginner 或 Adept 的單字。",
+  "index.showAll": "顯示所有單字",
+  "history.compare": "與較早的日期比較",
+  "history.compareOff": "比較…",
+  "compare.divider": "比較分隔線",
+  "compare.position": "左邊是{before}，右邊是{after}",
+  "history.record": "錄影",
+  "history.recordTitle": "將重播存成影片",
+  "history.recording": "錄影中 {n}/{total}",
+  "notice.recordFailed": "無法在此瀏覽器錄製重播。"
 };

@@ -5,10 +5,13 @@ import {fold, searchable} from "./collection.js";
 
 export function bindVocabularyIndex(app) {
   const {indexRows,rows,openRecord,glossLanguage,tagged,reviewReason,levelName}=app;
-  let limit=80;
+  let limit=80,focus=null;
   function renderIndex() {
     const level=$("level-filter").value, query=$("query").value;
-    const results=indexRows().filter(w=>(searchable(w,query) || w.aliases?.some(alias=>fold(alias).includes(fold(query)))) && (!level || level===w.jlpt));
+    // A focus, such as the weak words on one island, narrows the list until it is cleared.
+    $("index-focus").hidden=!focus;
+    if (focus) $("index-focus-label").textContent=focus.label;
+    const results=(focus?focus.words:indexRows()).filter(w=>(searchable(w,query) || w.aliases?.some(alias=>fold(alias).includes(fold(query)))) && (!level || level===w.jlpt));
     $("result-count").textContent=t("index.count",{shown:formatNumber(results.length),n:indexRows().length});
     const list=$("word-list");list.replaceChildren();
     for (const word of results.slice(0,limit)) {
@@ -24,5 +27,6 @@ export function bindVocabularyIndex(app) {
     if (!results.length) list.append(element("p",rows().length?t("index.noMatches"):t("index.empty"),"empty"));
   }
   $("query").oninput=$("level-filter").onchange=renderIndex;
-  return {render:renderIndex, reset(){limit=80;}};
+  $("index-focus-clear").onclick=()=>{focus=null;limit=80;renderIndex();$("query").focus();};
+  return {render:renderIndex, reset(){limit=80;focus=null;}, focus(words,label){focus={words,label};limit=80;}};
 }

@@ -354,3 +354,27 @@ main:has(#atlas:not([hidden])){min-height:0;flex:1;display:flex;flex-direction:c
  .map-search{border-left:0;padding-left:0;flex-basis:100%}.map-search input{width:100%}
 }
 .map-controls svg{display:block;width:18px;height:18px;margin:auto}
+/* Weak spots */
+#weak-spots{display:block;margin:.35rem 0 0;font-size:.72rem;padding:0;pointer-events:auto;cursor:pointer}
+.weak-spots{list-style:none;margin:.6rem 0 0;padding:0;display:grid;gap:.5rem}
+.weak-spots li{display:grid;gap:.1rem;border-top:1px solid var(--rule);padding-top:.5rem}
+.weak-spots .edit-link{margin:0;justify-self:start;font-size:.78rem;padding:.1rem 0}
+.weak-place{display:grid;grid-template-columns:auto 1fr;gap:0 .5rem;align-items:baseline;text-align:left;border:0;padding:.2rem 0;width:100%}
+.weak-place strong{font:600 1rem var(--serif)}
+.weak-place small{color:var(--muted);font-size:.78rem}
+.weak-count{grid-column:1/-1;font-size:.8rem;color:var(--muted)}
+.weak-bar{grid-column:1/-1;height:4px;border-radius:2px;background:linear-gradient(90deg,#366ab0 calc(var(--share)*100%),#e3e6da 0);margin-top:.2rem}
+.index-focus{display:flex;align-items:baseline;gap:.6rem;margin:.2rem 0 .4rem;padding:.5rem .8rem;background:var(--soft);border-radius:5px;font-size:.9rem}
+.index-focus .edit-link{margin:0;padding:0}
+/* Compare two dates */
+#compare-surface{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.relief-map #compare-surface{filter:drop-shadow(0 0 2px #8ab7bebb) drop-shadow(0 8px 20px #04141d66)}
+.compare-divider{position:absolute;top:0;bottom:0;width:28px;margin-left:-14px;cursor:ew-resize;touch-action:none;z-index:3}
+.compare-divider i{position:absolute;left:13px;top:0;bottom:0;width:2px;background:#fffdf2;box-shadow:0 0 0 1px #29483566}
+.compare-divider i:after{content:"⟷";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fffdf2;border:1px solid #93a798;border-radius:50%;width:30px;height:30px;display:grid;place-content:center;font-size:.95rem;color:var(--green)}
+.compare-date{position:absolute;top:72px;white-space:nowrap;font:600 .74rem var(--mono);background:#fffdf2f0;border:1px solid #93a798;border-radius:4px;padding:.2rem .45rem}
+.compare-date.before{right:20px}.compare-date.after{left:20px}
+.compare-divider:focus-visible{outline:none}.compare-divider:focus-visible i:after{outline:3px solid #a54b2e}
+#history-compare{max-width:9.5rem}
+@media(max-width:680px){#history-compare{max-width:5.5rem}#history-record{display:none}}
+.history-map .compare-divider{bottom:calc(var(--history-player-height,100px) + 12px)}

@@ -144,3 +144,39 @@ test("Save image downloads a PNG of the map with a footer", async () => {
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("weak spots list places to review, and Study these words narrows the Vocabulary page", async () => {
+  const {page, errors} = await open("/?color=proficiency");
+  await page.click("#coach-dismiss");
+  await page.click("#weak-spots");
+  await page.waitForSelector(".weak-spots li");
+  const first = await page.locator(".weak-count").first().textContent();
+  const n = Number(/\d+/.exec(first)[0]);
+  await page.locator(".weak-spots .edit-link").first().click();
+  await page.waitForSelector("#index-focus:not([hidden])");
+  assert.equal(await page.locator(".word-row").count(), Math.min(n, 80));
+  await page.click("#index-focus-clear");
+  assert.ok(await page.locator(".word-row").count() >= Math.min(n, 80));
+  assert.equal(await page.locator("#index-focus").isHidden(), true);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("History compares an earlier date beside the current one and records the replay as a video", async () => {
+  const {page, errors} = await open("/?atlas=sample&mode=history");
+  await page.selectOption("#history-compare", "start");
+  await page.waitForSelector("#compare-divider:not([hidden])");
+  assert.equal(await page.textContent("#compare-before"), await page.locator("#history-compare option[value=start]").textContent());
+  await page.focus("#compare-divider");
+  await page.keyboard.press("ArrowLeft");
+  assert.equal(await page.getAttribute("#compare-divider", "aria-valuenow"), "45");
+  await page.selectOption("#history-compare", "off");
+  assert.equal(await page.locator("#compare-divider").isHidden(), true);
+  if (await page.locator("#history-record").isVisible()) {
+    const [download] = await Promise.all([page.waitForEvent("download", {timeout: 60000}), page.click("#history-record")]);
+    assert.match(download.suggestedFilename(), /^kotoba-islands-sample-history\.(webm|mp4)$/);
+    assert.equal(await page.textContent("#history-record"), "Record");
+  }
+  assert.deepEqual(errors, []);
+  await page.close();
+});
