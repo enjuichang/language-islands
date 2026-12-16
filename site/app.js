@@ -1,13 +1,20 @@
+import {$, element, button, language} from "./dom.js";
 import {bufferSize, sizeCanvas, motionPixels, settledPixels, screenPoint, worldPoint, nearestWorldX, wrapWorldX} from "./viewport.js";
 import {coastCell} from "./contours.js";
 import {bindHistorySlider} from "./history-slider.js";
-import {historyCalendar,calendarTicks} from "./history-calendar.js";
+import {historyCalendar} from "./history-calendar.js";
 import {studyHistory} from "./history-events.js";
-import {sample, reference, levels, topics} from "./reference.js";
+import {sample, levels, topics} from "./reference.js";
 import {readAtlas} from "./atlas-format.js";
+import {bindWordForms} from "./word-forms.js";
+import {bindVocabularyIndex} from "./vocabulary-index.js";
+import {bindMapSearch} from "./map-search.js";
+import {speakButton, onVoicesChanged} from "./speech.js";
+import {bindCoach} from "./coach.js";
+import {drawHistoryMarks as drawRulerMarks, drawHistoryTicks as drawRulerTicks, positionHistoryCursor as positionRulerCursor} from "./history-player.js";
 import {mapImage, globeSea} from "./save-image.js";
 import {readShareState, writeShareState, wordId, findWord} from "./share-state.js";
-import {key, fold, placed, searchable, datesFor, atDate, prepare, preview, parseTable, toCsv, undoBatch} from "./collection.js";
+import {key, placed, datesFor, atDate, undoBatch} from "./collection.js";
 import {density, islands, coastChanges, reachesFootprint, cell, width as gridWidth, scale} from "./terrain.js";
 import {paint, chartTerrain, position, camera} from "./map.js";
 import {bunproBandwidth, describeIslands, spacedLabels, plotVocabulary, dotRadius, groupSubtopics, subtopicLabels, subtopicZoom, wordDetailZoom, wordLabels} from "./bunpro-map.js";
@@ -20,20 +27,6 @@ import {globeMesh, drawGlobe} from "./relief.js";
 import {readMapMode, openHistory, closeHistory, chooseColor, legendState} from "./map-mode.js";
 import {t, locale, locales, setLocale, onLocaleChange, chooseLocale, applyStatic, storageKey as localeKey, pageLanguage, pseudoLocale, formatNumber, formatFixed, formatPercent, formatDate, formatShortDay, glossOrder, placeSubtitle} from "./i18n.js";
 
-const $ = id => document.getElementById(id);
-function element(tag, content, className) {
-  const node = document.createElement(tag);
-  if (content !== undefined) node.textContent = content;
-  if (className) node.className = className;
-  return node;
-}
-function button(label, action, className) {
-  const node = element("button",label,className);
-  node.type = "button";
-  node.onclick = action;
-  return node;
-}
-function language(node, lang) { if (lang) node.lang = lang; return node; }
 function dateLabel(date) {
   return date ? formatShortDay(new Date(date+"T12:00:00Z")) : t("timeline.baseline");
 }
@@ -104,7 +97,7 @@ const defaultWaterline=type=>isBunpro(type)?2.60:1.80;
 const sessionWaterlines=new Map();
 let collection="sample", view="atlas", date="", dates=[], waterline=defaultWaterline(collection);
 let active=[], field, land, visibleTopics=[], selected=null, selectedIsland=0;
-let regions=[], indexLimit=80;
+let regions=[];
 let themeMode=null, tilted=false, surface=null, flatChart=null;
 const themeCache=new Map();
 let theme=null;
@@ -227,7 +220,7 @@ function setCollection(type, latest=true, nextGeography=null, remember=true) {
   syncMapControls();
   $("inspector").hidden=true;
   chart.setMaximum(isBunpro(type)?12:3.5);
-  indexLimit=80;
+  vocabularyIndex.reset();
   dates=datesFor(orthographic?mappedWords:sourceRows());
   if (latest || !dates.includes(date)) date=dates.at(-1);
   selected=null;selectedIsland=0;$("query").value="";$("level-filter").value="";$("map-level").value="";
@@ -793,53 +786,10 @@ function updatePlayButton() {
   const atEnd=date===replayDates().at(-1);
   $("history-play").textContent=replay.timer?t("history.pause"):atEnd && lastHistoryIndex()>0?t("history.replay"):t("history.play");
 }
-function drawHistoryMarks() {
-  const {stops,calendar}=historySeries,marks=$("history-marks"),menu=$("history-milestones");
-  const maximum=stops.reduce((n,stop)=>Math.max(n,stop.added),1);
-  historySeries.dots=[];
-  marks.replaceChildren();menu.replaceChildren(new Option(t("history.milestones"),""));
-  for (const [i,stop] of stops.entries()) {
-    const mark=element("span",undefined,"history-stop");
-    mark.style.left=100*calendar.offsets[i]/Math.max(1,calendar.end)+"%";
-    const milestone=stop.milestones.length>0;
-    if (stop.added) mark.dataset.count=stop.added;
-    if (stop.added || milestone) {
-      const size=stop.added?4+7*Math.sqrt(stop.added/maximum):7;
-      mark.style.setProperty("--size",size+"px");
-      historySeries.dots.push({day:calendar.offsets[i],radius:size/2+(milestone?2:0),milestone});
-    }
-    if (stop.milestones.length) {
-      mark.classList.add("milestone");
-      menu.add(new Option(historyDate(stop.date)+" · "+stop.milestones.map(milestoneText).join(" · "),i));
-    }
-    marks.append(mark);
-  }
-  menu.disabled=menu.options.length===1;
-}
-function drawHistoryTicks() {
-  if (!historySeries) return;
-  const host=$("history-ticks"),calendar=historySeries.calendar;
-  if (!calendar.end) {host.replaceChildren(element("span",t("history.noDates"),"no-history-dates"));return;}
-  const fragment=document.createDocumentFragment();
-  for (const {day,label} of calendarTicks(calendar,host.clientWidth)) {
-    const tick=element("span",undefined,"history-tick");
-    tick.style.left=100*day/calendar.end+"%";
-    if (label) {
-      tick.append(element("b",label));
-      if (day===calendar.end) tick.classList.add("end");
-      else if (day===1) tick.classList.add("first");
-    }
-    fragment.append(tick);
-  }
-  host.replaceChildren(fragment);
-}
+const drawHistoryMarks=()=>drawRulerMarks(historySeries,{historyDate,milestoneText});
+const drawHistoryTicks=()=>drawRulerTicks(historySeries);
+const positionHistoryCursor=()=>positionRulerCursor(historySeries);
 new ResizeObserver(()=>{if (historySeries) {drawHistoryTicks();positionHistoryCursor();}}).observe($("history-chart"));
-function positionHistoryCursor() {
-  const {cursor,calendar}=historySeries,ratio=cursor/Math.max(1,calendar.end),chart=$("history-chart");
-  $("history-cursor").hidden=!cursor;
-  $("history-cursor").style.left=100*ratio+"%";
-  $("history-player").style.setProperty("--callout-x",(chart.offsetLeft+ratio*chart.clientWidth)+"px");
-}
 function loadHistorySeries() {
   const stopsAt=replayDates();
   if (historySeries?.dates===stopsAt && historySeries.waterline===waterline) return;
@@ -1056,23 +1006,8 @@ function openRecord(word) {
   }
   go("atlas");selectWord(word,true);
 }
-function renderIndex() {
-  const level=$("level-filter").value, query=$("query").value;
-  const results=indexRows().filter(w=>(searchable(w,query) || w.aliases?.some(alias=>fold(alias).includes(fold(query)))) && (!level || level===w.jlpt));
-  $("result-count").textContent=t("index.count",{shown:formatNumber(results.length),n:indexRows().length});
-  const list=$("word-list");list.replaceChildren();
-  for (const word of results.slice(0,indexLimit)) {
-    const row=button("",()=>openRecord(word),"word-row");
-    const [first,second]=glossOrder().map(field=>({field,text:word[field],lang:glossLanguage[field]}));
-    const meaning=first.text?tagged(element("span",first.text,"meaning"),first.lang):element("span",reviewReason(word.reason),"meaning");
-    row.append(language(element("span",word.word,"jp"),"ja"),language(element("span",word.reading,"reading"),"ja"),
-      meaning,tagged(element("span",second.text,"translation"),second.lang),
-      element("span",word.status==="studied"?levelName(word.jlpt):word.status==="saved"?t("index.saved"):t("index.review"),"chip"));
-    list.append(row);
-  }
-  if (results.length>indexLimit) list.append(button(t("index.more"),()=>{indexLimit+=100;renderIndex();}));
-  if (!results.length) list.append(element("p",rows().length?t("index.noMatches"):t("index.empty"),"empty"));
-}
+const vocabularyIndex=bindVocabularyIndex({indexRows,rows,openRecord,glossLanguage,tagged,reviewReason,levelName});
+const renderIndex=vocabularyIndex.render;
 $("collection").onchange=()=>setCollection($("collection").value);
 $("geography").onchange=()=>setCollection(collection,false,$("geography").value);
 $("water").oninput=()=>{waterline=Number($("water").value);refreshTerrain();};
@@ -1108,155 +1043,15 @@ function closeNotes() {
   $("zoom-in").focus();
 }
 $("close-notes").onclick=closeNotes;
-$("query").oninput=$("level-filter").onchange=renderIndex;
 for (const level of levels) {
   $("level-filter").add(new Option(levelName(level),level));
   $("map-level").add(new Option(levelName(level),level));
 }
 $("map-level").onchange=renderMarks;
-function modal(title) {
-  pauseReplay();
-  $("modal-title").textContent=title;$("modal-body").replaceChildren();
-  if (!$("modal").open) $("modal").showModal();
-  return $("modal-body");
-}
-$("modal").setAttribute("aria-labelledby","modal-title");
-$("close-modal").onclick=()=>$("modal").close();
-$("guide").onclick=()=>{
-  const host=modal(t("guide.title"));
-  for (const key of ["guide.hills","guide.sample","guide.wrap","guide.subtopics","guide.history","guide.continents",
-    "guide.orthographic","guide.proficiency","guide.jlpt","guide.collections","guide.estimates"]) host.append(element("p",t(key)));
-};
-function formField(name, title, type="text") {
-  const label=element("label",title);
-  const input=element("input");input.name=name;input.type=type;input.autocomplete="off";
-  label.append(input);return label;
-}
-function dropdown(name,title,options) {
-  const label=element("label",title),select=element("select");select.name=name;
-  for (const [value,text] of options) select.add(new Option(text,value));
-  label.append(select);return label;
-}
-function wordForm(original=null) {
-  if (original && collection==="personal") original=personal.find(w=>key(w)===key(original))??original;
-  const host=modal(original?t("form.review"):t("form.add"));
-  host.append(element("p",t("form.intro")));
-  const form=element("form"), choices=element("div",undefined,"choices"), hint=element("small");
-  const headword=formField("word",t("form.word"));headword.lastChild.required=true;
-  const english=formField("en",t("form.en")),chinese=formField("zh_Hant",t("form.zh"));
-  english.lastChild.lang="en";chinese.lastChild.lang="zh-Hant";headword.lastChild.lang="ja";
-  form.append(headword,choices,formField("reading",t("form.reading")),...(locale==="zh-Hant"?[chinese,english]:[english,chinese]));
-  const pair=element("div",undefined,"pair");
-  pair.append(dropdown("jlpt",t("form.level"),["Unranked",...levels.slice(0,5)].map(level=>[level,levelName(level)])),
-    dropdown("status",t("form.status"),[["studied",t("form.status.studied")],["saved",t("form.status.saved")]]));
-  form.append(pair,formField("studied_on",t("form.date"),"date"),hint);
-  if (!original) form.elements.studied_on.value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
-  function fill(word) {
-    for (const name of ["word","reading","en","zh_Hant","jlpt"]) form.elements[name].value=word[name] || "";
-    choices.replaceChildren();updateHint();
-  }
-  function updateHint() {
-    const raw=Object.fromEntries(new FormData(form));
-    const result=prepare(raw);
-    hint.textContent=!raw.word?t("form.hint.lookup"):
-      result.state==="ready" ? (raw.studied_on?t("form.hint.ready"):t("form.hint.readyUndated")) :
-      reviewReason(result.reason) || t("index.review");
-  }
-  headword.lastChild.oninput=()=>{
-    choices.replaceChildren();
-    const value=fold(form.elements.word.value);
-    if (value) for (const w of reference.filter(w=>[w.word,w.reading].some(f=>fold(f).startsWith(value))).slice(0,7)) {
-      choices.append(button(w.word+" · "+leadGloss(w).text,()=>fill(w)));
-    }
-  };
-  form.oninput=updateHint;
-  const actions=element("div",undefined,"form-actions"), save=element("button",t("form.save"),"primary");
-  save.type="submit";actions.append(save);form.append(actions);host.append(form);
-  if (original) {
-    const remove=button(t("form.remove"),async()=>{
-      try {
-        const batch=await changeCollection(existing=>{
-          const current=existing.find(w=>key(w)===key(original));
-          if (JSON.stringify(current)!==JSON.stringify(original)) throw Error(t("error.changedRemove"));
-          return {words:existing.filter(w=>key(w)!==key(original))};
-        });
-        $("modal").close();setCollection("personal");showChange(t("notice.removed",{word:original.word}),batch);
-      } catch (err) {hint.textContent=err.message;}
-    });
-    actions.append(remove);
-    fill(original);form.elements.status.value=original.intended_status || original.status;
-    form.elements.studied_on.value=original.studied_on || "";
-  }
-  updateHint();
-  form.onsubmit=async e=>{
-    e.preventDefault();
-    const raw=Object.fromEntries(new FormData(form));
-    const prepared=prepare(raw);
-    if (!prepared.word) {hint.textContent=reviewReason(prepared.reason);return;}
-    try {
-      const result=await changeCollection(existing=>{
-        if (!original) return preview([raw],existing);
-        const old=existing.find(w=>key(w)===key(original));
-        if (!old || JSON.stringify(old)!==JSON.stringify(original)) throw Error(t("error.changedSave"));
-        return preview([raw],existing.filter(w=>key(w)!==key(original)));
-      });
-      $("modal").close();
-      setCollection("personal");const stored=rows().find(w=>key(w)===key(prepared.word));
-      if (stored.status==="studied" && placed(stored)) {go("atlas");selectWord(stored);}
-      else go("index");
-      showChange(result.outcomes[0].state==="duplicate"?t("notice.duplicate"):
-        stored.status==="review"?t("notice.savedReview",{word:stored.word,reason:reviewReason(stored.reason)}):t("notice.saved",{word:stored.word}),result);
-    } catch (err) {hint.textContent=err.message;}
-  };
-  form.elements.word.focus();
-}
-$("add").onclick=$("empty-add").onclick=()=>wordForm();
-
-$("import-open").onclick=()=>{
-  const host=modal(t("import.title"));
-  host.append(element("p",t("import.intro")));
-  const label=element("label",t("import.file")), file=element("input");
-  file.type="file";file.accept=".csv,.tsv,.txt,text/plain,text/csv";label.append(file);
-  const pasteLabel=element("label",t("import.paste")), area=element("textarea");
-  area.lang="en";
-  area.placeholder="word,reading,en,zh_Hant,jlpt,status,studied_on";pasteLabel.append(area);
-  const status=element("p"), details=element("div"), actions=element("div",undefined,"form-actions");
-  let inputs=null, previewVersion=null;
-  function invalidate() {inputs=null;commit.disabled=true;status.textContent="";details.replaceChildren();}
-  const inspect=button(t("import.preview"),()=>{
-    invalidate();
-    try {
-      inputs=parseTable(area.value);
-      const existing=readCollection();
-      previewVersion=JSON.stringify(existing);
-      const {outcomes}=preview(inputs,existing);
-      const names={ready:"import.ready",updated:"import.updated",duplicate:"import.duplicate",review:"import.review",excluded:"import.excluded"};
-      const counts=Object.entries(names).map(([state,key])=>[outcomes.filter(o=>o.state===state).length,key]).filter(([n])=>n);
-      status.textContent=counts.map(([n,key])=>t(key,{n})).join(" · ") || t("import.none");
-      outcomes.forEach((o,i)=>{if (o.reason) details.append(element("small",t("import.record",{n:i+1,reason:reviewReason(o.reason)})));});
-      commit.disabled=!outcomes.some(o=>["ready","updated","review"].includes(o.state));
-    } catch (err) {status.textContent=err.message;}
-  }), commit=button(t("import.commit"),async()=>{
-    if (!inputs) return;
-    try {
-      const result=await changeCollection(existing=>{
-        if (JSON.stringify(existing)!==previewVersion) {
-          invalidate();throw Error(t("error.changedImport"));
-        }
-        return preview(inputs,existing);
-      });
-      $("modal").close();setCollection("personal");go("index");
-      showChange(t("notice.imported",{n:personal.length}),result);
-    } catch (err) {status.textContent=err.message;}
-  },"primary");commit.disabled=true;
-  area.oninput=invalidate;
-  file.onchange=async()=>{invalidate();if(file.files[0]) area.value=await file.files[0].text();};
-  actions.append(inspect,commit);host.append(label,pasteLabel,element("small",t("import.statusHelp")),status,details,actions);
-};
-$("export").onclick=()=>{
-  const url=URL.createObjectURL(new Blob([toCsv(rows())],{type:"text/csv;charset=utf-8"}));
-  const link=element("a");link.href=url;link.download="kotoba-"+collection+".csv";link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-};
+const {wordForm}=bindWordForms({
+  pauseReplay,collection:()=>collection,personal:()=>personal,rows,changeCollection,readCollection,
+  setCollection,go,selectWord,showChange,leadGloss,reviewReason,levelName,
+});
 document.addEventListener("keydown",e=>{
   if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || $("modal").open || e.target.closest("input,select,textarea,[contenteditable]")) return;
   if (e.key.toLowerCase()==="a") {e.preventDefault();wordForm();}
@@ -1299,92 +1094,13 @@ function flyTo(point,zoom=chart.zoom) {
   chart.center(tilted?{x:7,y:4.5}:point,Math.max(1,zoom));
   renderProjection();
 }
-function rank(fields,query) {
-  let best=3;
-  for (const value of fields) {
-    const text=fold(value);
-    if (!text || !text.includes(query)) continue;
-    best=Math.min(best,text===query?0:text.startsWith(query)?1:2);
-  }
-  return best;
-}
-function mapMatches(raw) {
-  const query=fold(raw.trim());
-  if (!query) return [];
-  const words=[];
-  for (const word of rows()) {
-    if (word.status!=="studied" || !placed(word)) continue;
-    const score=rank([word.word,word.reading,word.en,word.zh_Hant,...(word.aliases??[])],query);
-    if (score<3) words.push({score,word});
-  }
-  words.sort((a,b)=>a.score-b.score || a.word.word.length-b.word.word.length);
-  const places=[],seen=new Set();
-  const addPlace=(place,kind,open)=>{
-    const score=rank([place.ja,place.en,place.zh],query);
-    if (score<3 && !seen.has(place.ja+"|"+kind)) {seen.add(place.ja+"|"+kind);places.push({score,place,kind,open});}
-  };
-  if (continental) for (const continent of new Set(active.map(w=>w.continent).filter(Boolean))) {
-    addPlace(continent,"continent",()=>{flyTo(continent,1);selectContinent(continent);});
-  }
-  if (orthographic) for (const region of regions) addPlace(region,"spelling",()=>exploreSpelling(region.id,region));
-  else for (const group of subtopics) if (group.anchors?.length) addPlace(group,"subtopic",()=>selectSubtopic(group));
-  if (!continental && !orthographic) for (const place of isBunpro(collection)?regions:visibleTopics) {
-    addPlace(place,"island",()=>{flyTo(place,Math.max(chart.zoom,wordDetailZoom));selectIsland(land.ids[cell(place)],cell(place));});
-  }
-  places.sort((a,b)=>a.score-b.score);
-  return [...places.slice(0,3),...words.slice(0,8)];
-}
-const placeKinds={continent:"search.kind.continent",subtopic:"search.kind.subtopic",island:"search.kind.island",spelling:"search.kind.spelling"};
-function renderMapSearch() {
-  const input=$("map-search"),host=$("map-search-results");
-  const matches=mapMatches(input.value);
-  host.replaceChildren();
-  const open=Boolean(input.value.trim());
-  host.hidden=!open;input.setAttribute("aria-expanded",String(open));
-  if (!open) return;
-  if (!matches.length) {host.append(element("p",t("search.none"),"empty"));return;}
-  for (const match of matches) {
-    const choice=button("",()=>{
-      closeMapSearch();
-      if (match.word) openRecord(match.word);else match.open();
-      $("close-notes").focus();
-    },"search-result");
-    if (match.word) {
-      const lead=leadGloss(match.word);
-      choice.append(language(element("strong",match.word.word),"ja"),language(element("span",match.word.reading,"reading"),"ja"),tagged(element("span",lead.text,"meaning"),lead.lang));
-    } else {
-      const sub=subtitle(match.place,match.kind==="spelling"?"ja":undefined);
-      choice.append(language(element("strong",match.place.ja),"ja"));
-      if (sub) choice.append(sub);
-      choice.append(element("span",t(placeKinds[match.kind]),"kind"));
-    }
-    host.append(choice);
-  }
-}
-function closeMapSearch(clear=true) {
-  if (clear) $("map-search").value="";
-  $("map-search-results").hidden=true;$("map-search").setAttribute("aria-expanded","false");
-}
-$("map-search").addEventListener("input",renderMapSearch);
-$("map-search").addEventListener("keydown",event=>{
-  // Enter and Escape belong to the input method while a conversion is open.
-  if (event.isComposing || event.keyCode===229) return;
-  const first=$("map-search-results").querySelector("button");
-  if (event.key==="Enter" && first) {event.preventDefault();first.click();}
-  else if (event.key==="ArrowDown" && first) {event.preventDefault();first.focus();}
-  else if (event.key==="Escape") {event.stopPropagation();closeMapSearch();$("ocean").focus();}
-});
-$("map-search-results").addEventListener("keydown",event=>{
-  const choices=[...$("map-search-results").querySelectorAll("button")],index=choices.indexOf(document.activeElement);
-  if (event.key==="ArrowDown" || event.key==="ArrowUp") {
-    event.preventDefault();
-    const next=index+(event.key==="ArrowDown"?1:-1);
-    (next<0?$("map-search"):choices[Math.min(next,choices.length-1)]).focus();
-  } else if (event.key==="Escape") {event.stopPropagation();closeMapSearch(false);$("map-search").focus();}
-});
-document.addEventListener("pointerdown",event=>{
-  if (!event.target.closest(".map-search")) closeMapSearch(false);
-});
+bindMapSearch({openRecord,leadGloss,tagged,subtitle,context:()=>({rows:rows(),active,continental,orthographic,regions,subtopics,visibleTopics,
+  isBunpro:isBunpro(collection),
+  openContinent(continent) {flyTo(continent,1);selectContinent(continent);},
+  openSpelling(region) {exploreSpelling(region.id,region);},
+  openSubtopic(group) {selectSubtopic(group);},
+  openIsland(place) {flyTo(place,Math.max(chart.zoom,wordDetailZoom));selectIsland(land.ids[cell(place)],cell(place));},
+})});
 
 // Save the map as it is on screen, with the collection, word count and date in a footer.
 $("save-image").onclick=async()=>{
@@ -1405,46 +1121,9 @@ $("save-image").onclick=async()=>{
   } finally {control.disabled=false;}
 };
 
-// Hear the word: a Japanese system voice reads the kana. Hidden when the browser has none.
-const speech=typeof speechSynthesis==="object"?speechSynthesis:null;
-const japaneseVoice=()=>speech?.getVoices().find(voice=>/^ja([-_]|$)/i.test(voice.lang))??null;
-speech?.addEventListener?.("voiceschanged",()=>{if (!$("inspector").hidden && selected && !selectedIsland && !selectedGroup) renderDetail();});
-function speakButton(word) {
-  const voice=japaneseVoice();
-  if (!voice) return null;
-  const control=button("",()=>{
-    speech.cancel();
-    const utterance=new SpeechSynthesisUtterance(word.reading || word.word);
-    utterance.voice=voice;utterance.lang=voice.lang;utterance.rate=.9;
-    speech.speak(utterance);
-  },"speak");
-  control.setAttribute("aria-label",t("notes.speak",{word:word.word}));
-  control.title=control.getAttribute("aria-label");
-  control.append(speakerIcon.cloneNode(true));
-  return control;
-}
-const speakerIcon=document.createElementNS("http://www.w3.org/2000/svg","svg");
-speakerIcon.setAttribute("viewBox","0 0 20 20");speakerIcon.setAttribute("aria-hidden","true");
-speakerIcon.innerHTML='<path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor"/><path d="M13 7a4 4 0 0 1 0 6M15.2 4.8a7 7 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>';
+onVoicesChanged(()=>{if (!$("inspector").hidden && selected && !selectedIsland && !selectedGroup) renderDetail();});
 
-// First visit: a short note on how to read the map, dismissed for good once read.
-const coachKey="kotoba-islands/coach/v1";
-function dismissCoach() {
-  $("coach").hidden=true;
-  try {localStorage.setItem(coachKey,"seen");} catch { /* Shown again next visit. */ }
-  renderZoomLabels();
-}
-function showCoach() {
-  let seen=false;
-  try {seen=localStorage.getItem(coachKey)==="seen";} catch { /* Show it. */ }
-  $("coach").hidden=seen;
-}
-$("coach-dismiss").onclick=()=>{dismissCoach();$("ocean").focus();};
-$("coach-guide").onclick=()=>{dismissCoach();$("guide").click();};
-$("coach-proficiency").onclick=()=>{
-  dismissCoach();$("color-mode").value="proficiency";$("color-mode").dispatchEvent(new Event("change"));$("color-mode").focus();
-};
-$("coach-history").onclick=()=>{dismissCoach();if (!replay) $("history-toggle").click();$("history-scrub").focus();};
+const {showCoach}=bindCoach({onDismiss:renderZoomLabels,historyOpen:()=>Boolean(replay)});
 
 async function start() {
   const urls=["bunpro-atlas.json"];
