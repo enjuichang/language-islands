@@ -71,6 +71,13 @@ export function catalogFromCompact(catalog, neighbors = {}) {
   return {topics:catalog.topics, items, complete:true};
 }
 
+// Bunpro IDs in numeric order, then other services' IDs (such as wk:123) in text order.
+const sort = (a, b) => {
+  const x = Number(a.source_item_id), y = Number(b.source_item_id), nx = Number.isFinite(x), ny = Number.isFinite(y);
+  if (nx && ny) return x - y;
+  if (nx !== ny) return nx ? -1 : 1;
+  return a.source_item_id < b.source_item_id ? -1 : a.source_item_id > b.source_item_id ? 1 : 0;
+};
 // Joins a snapshot to the catalog and produces the same rows as bunpro-atlas.json.
 // Stages and dates come from the visitor; everything else from the catalog.
 export function normalize(snapshot, catalog, limit = 8) {
@@ -89,7 +96,6 @@ export function normalize(snapshot, catalog, limit = 8) {
     if (item.semantic) row.semantic = {...item.semantic, neighbors:item.semantic.neighbors.filter(n => placedIds.has(n.id)).slice(0, limit)};
     words.push(row);
   }
-  const sort = (a, b) => Number(a.source_item_id) - Number(b.source_item_id);
   return {version:1, topics:catalog.topics, words:words.sort(sort), awaiting:awaiting.sort(sort)};
 }
 

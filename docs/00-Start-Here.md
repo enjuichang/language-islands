@@ -46,6 +46,7 @@ For the running local app, see the [full-window atlas, proficiency colors, 3D te
 | [13 · Flat map bounds](13-Flat-Map-Bounds.md) | Pan sideways forever, stop at a visible top and bottom border, and rename 2D to Flat. |
 | [14 · Traditional Chinese and Japanese](14-Traditional-Chinese-and-Japanese.md) | Localize the whole app with one message layer, per-language gloss order and CJK typography. |
 | [15 · Your own Bunpro map](15-Bring-Your-Own-Bunpro-Key.md) | Let a visitor paste a Bunpro key, handle CORS, keep the key in the browser and place words with a catalog layout. |
+| [17 · Your own WaniKani and Anki maps](17-WaniKani-and-Anki-Maps.md) | Build the same map from a WaniKani token or an Anki collection, placing words by headword and reading. |
 
 The local Bunpro atlas opens in **Semantic continents**. Select a word for its eight closest studied meanings and their distances. The separate **Orthographic islands** option in Settings explores shared written forms. Select land in **Proficiency** to see the local Bunpro stage mean. Switch to **JLPT difficulty** to see the level distribution around the same spot. [Spelling layout](09-Orthography-and-Climate.md) · [Reading the two maps](10-Proficiency-and-JLPT-Maps.md)
 

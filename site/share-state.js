@@ -5,7 +5,7 @@
 //
 // Every value is optional, and anything unknown or malformed is ignored.
 export const shareKeys=["atlas","geo","color","mode","at","word","z","x","y","view"];
-const collections=["bunpro","bunpro-mine","sample","personal"];
+const collections=["bunpro","bunpro-mine","wanikani-mine","sample","personal"];
 const geographies=["continents","islands","orthographic-ridges-v1"];
 const colors=["proficiency","jlpt"];
 

@@ -6,11 +6,18 @@ export const pacing = 1100;
 // Errors keep an English message for the scripts, and carry a message key for the site.
 export const failure = (message, key, params = {}) => Object.assign(Error(message), {i18n:[key, params]});
 
-export class BunproRateLimit extends Error {
-  constructor(retryAfter) {
-    super("Bunpro rate-limited the check. Retry after the indicated waiting period: " + (retryAfter || "unspecified"));
+// Any service's HTTP 429. `paced()` waits out `retryAfter` (seconds or an HTTP date) and retries.
+export class RateLimit extends Error {
+  constructor(message, retryAfter, i18n) {
+    super(message);
     this.retryAfter = retryAfter;
-    this.i18n = ["myBunpro.error.rateLimited", {}];
+    this.i18n = i18n;
+  }
+}
+export class BunproRateLimit extends RateLimit {
+  constructor(retryAfter) {
+    super("Bunpro rate-limited the check. Retry after the indicated waiting period: " + (retryAfter || "unspecified"),
+      retryAfter, ["myBunpro.error.rateLimited", {}]);
   }
 }
 
@@ -48,14 +55,14 @@ export function retryDelay(value, now = Date.now()) {
   const ms = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(value) - now;
   return Math.min(120000, Math.max(1000, Number.isFinite(ms) ? ms : 30000));
 }
-// Waits between requests and pauses on HTTP 429 with Retry-After, up to `retries` times per request.
+// Waits between requests and pauses on HTTP 429 (a RateLimit) with Retry-After, up to `retries` times per request.
 export function paced(read, {delay = pacing, signal, retries = 3, onWait, wait = sleep} = {}) {
   return async function pacedRead(path) {
     for (let attempt = 0; ; attempt++) {
       await wait(delay, signal);
       try { return await read(path); }
       catch (error) {
-        if (!(error instanceof BunproRateLimit) || attempt >= retries) throw error;
+        if (!(error instanceof RateLimit) || attempt >= retries) throw error;
         const ms = retryDelay(error.retryAfter);
         onWait?.(ms);
         await wait(ms, signal);

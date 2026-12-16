@@ -16,6 +16,7 @@ import {spellingLayout,spellingRegions,spellingVersion} from "./orthography.js";
 import {continentalWords,meaningNeighbors,surfaceDistance} from "./continents.js";
 import {nearestMeanings} from "./bunpro-catalog.js";
 import {bindMyBunpro, loadSnapshot, mapFrom, summary} from "./my-bunpro.js";
+import {bindMyWaniKani, loadWaniKani, wanikaniMap} from "./my-wanikani.js";
 import {globeMesh, drawGlobe} from "./relief.js";
 import {readMapMode, openHistory, closeHistory, chooseColor, legendState} from "./map-mode.js";
 import {t, locale, locales, setLocale, onLocaleChange, chooseLocale, applyStatic, storageKey as localeKey, pageLanguage, pseudoLocale, formatNumber, formatFixed, formatPercent, formatDate, formatShortDay, glossOrder, placeSubtitle} from "./i18n.js";
@@ -97,8 +98,11 @@ function readCollection() {
 let personal=[], storageAvailable=true;
 try { personal=readCollection(); }
 catch { storageAvailable=false; $("notice").textContent=t("notice.unreadable"); }
-// "bunpro" is Eric's published atlas; "bunpro-mine" is a visitor's own map built in this browser.
-const isBunpro=type=>type==="bunpro" || type==="bunpro-mine";
+// "bunpro" is Eric's published atlas. The "-mine" collections are a visitor's own maps, built in
+// this browser from their Bunpro or WaniKani words and placed on the same layout.
+const myMaps={"bunpro-mine":"collection.myBunproMap","wanikani-mine":"collection.myWaniKaniMap"};
+const isMine=type=>type in myMaps;
+const isBunpro=type=>type==="bunpro" || isMine(type);
 const atlases=new Map(), atlas=()=>atlases.get(collection);
 const defaultWaterline=type=>isBunpro(type)?2.60:1.80;
 const sessionWaterlines=new Map();
@@ -707,7 +711,7 @@ function renderDetail() {
   }
   if (word.continent) host.append(button(t("notes.continentLink",{name:placeName(word.continent)}),()=>selectContinent(word.continent),"edit-link"));
   if (continental && isBunpro(collection)) {
-    const neighbors=collection==="bunpro-mine"?nearestMeanings(word,activeById):meaningNeighbors(word,activeById);
+    const neighbors=isMine(collection)?nearestMeanings(word,activeById):meaningNeighbors(word,activeById);
     if (neighbors.length) {
       const section=element("section",undefined,"related meaning-neighbors");
       section.append(element("span",t("notes.closestMeanings"),"kicker"));
@@ -1268,31 +1272,33 @@ window.addEventListener("storage",e=>{
   try {personal=readCollection();if (collection==="personal") setCollection("personal",false);}
   catch {$("notice").textContent=t("notice.updateUnreadable");}
 });
-function showMyMap(map) {
-  const had=atlases.has("bunpro-mine");
-  atlases.set("bunpro-mine",map);
+function showMyMap(type,map) {
+  const had=atlases.has(type);
+  atlases.set(type,map);
   if (had) return;
-  const option=new Option("","bunpro-mine");
-  option.dataset.i18n="collection.myBunproMap";option.textContent=t(option.dataset.i18n);
+  const option=new Option("",type);
+  option.dataset.i18n=myMaps[type];option.textContent=t(option.dataset.i18n);
   $("collection").add(option,0);
 }
-const myBunpro=bindMyBunpro({$,atlas:()=>atlases.get("bunpro"),
-  onMap(map) {
-    showMyMap(map);
-    try {localStorage.removeItem("kotoba-islands/"+spellingVersion+"/bunpro-mine");} catch { /* Recomputed in memory. */ }
-    spellingCaches.delete("bunpro-mine");
-    sessionWaterlines.delete("bunpro-mine");
-    setCollection("bunpro-mine");go("atlas");
-  },
-  onRemove() {
-    atlases.delete("bunpro-mine");
-    for (const option of [...$("collection").options]) if (option.value==="bunpro-mine") option.remove();
-    for (const name of ["kotoba-islands/geography/bunpro-mine","kotoba-islands/"+spellingVersion+"/bunpro-mine"]) {
-      try {localStorage.removeItem(name);} catch { /* Nothing stored. */ }
-    }
-    spellingCaches.delete("bunpro-mine");sessionWaterlines.delete("bunpro-mine");
-    if (collection==="bunpro-mine") setCollection(atlases.has("bunpro")?"bunpro":personal.length?"personal":"sample");
-  }});
+// Cached layouts and preferences belong to the words they were made from.
+function forgetMapState(type,preferences) {
+  const names=["kotoba-islands/"+spellingVersion+"/"+type,...preferences?["kotoba-islands/geography/"+type]:[]];
+  for (const name of names) try {localStorage.removeItem(name);} catch { /* Recomputed in memory. */ }
+  spellingCaches.delete(type);sessionWaterlines.delete(type);
+}
+const fallbackCollection=()=>Object.keys(myMaps).find(type=>atlases.has(type)) ?? (atlases.has("bunpro")?"bunpro":personal.length?"personal":"sample");
+function myMapEvents(type) {
+  return {atlas:()=>atlases.get("bunpro"),
+    onMap(map) {showMyMap(type,map);forgetMapState(type,false);setCollection(type);go("atlas");},
+    onRemove() {
+      atlases.delete(type);
+      for (const option of [...$("collection").options]) if (option.value===type) option.remove();
+      forgetMapState(type,true);
+      if (collection===type) setCollection(fallbackCollection());
+    }};
+}
+const myBunpro=bindMyBunpro({$,...myMapEvents("bunpro-mine")});
+const myWaniKani=bindMyWaniKani({$,...myMapEvents("wanikani-mine")});
 // Search on the map: words fly the camera to their field notes, and places open theirs.
 function flyTo(point,zoom=chart.zoom) {
   if (tilted) faceWorldPoint(point);
@@ -1466,16 +1472,20 @@ async function start() {
   if (!atlases.has("bunpro")) $("notice").textContent=t("notice.bunproUnavailable");
   const requested=readMapMode(location.search);
   themeMode=requested.themeMode;
-  // A visitor's own map, saved on this device, becomes the default.
-  const snapshot=await loadSnapshot();
-  if (snapshot) {
-    try {
-      const map=await mapFrom(snapshot,atlases.get("bunpro"));
-      if (map.words.length) showMyMap(map);
-    } catch { $("notice").textContent=t("notice.myBunproUnplaced"); }
+  // A visitor's own maps, saved on this device, come first. The first one is the default.
+  const saved=[["bunpro-mine",loadSnapshot,mapFrom,myBunpro,"notice.myBunproUnplaced"],
+    ["wanikani-mine",loadWaniKani,wanikaniMap,myWaniKani,"notice.myWaniKaniUnplaced"]];
+  for (const [type,load,build,binding,unplaced] of saved.reverse()) {
+    const snapshot=await load();
+    if (snapshot) {
+      try {
+        const map=await build(snapshot,atlases.get("bunpro"));
+        if (map.words.length) showMyMap(type,map);
+      } catch { $("notice").textContent=t(unplaced); }
+    }
+    binding.ready(Boolean(snapshot),atlases.has(type)?t("myBunpro.savedHere",{summary:summary(atlases.get(type))}):"");
   }
-  myBunpro.ready(Boolean(snapshot),atlases.has("bunpro-mine")?t("myBunpro.savedHere",{summary:summary(atlases.get("bunpro-mine"))}):"");
-  const opening=atlases.has("bunpro-mine")?"bunpro-mine":atlases.has("bunpro")?"bunpro":personal.length?"personal":"sample";
+  const opening=fallbackCollection();
   // A shared link can name the collection, geography, date, word, zoom and projection.
   const shared=readShareState(location.search);
   // A personal collection lives on one device, so a link to someone else's opens the default map.

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.bunpro.jp; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.bunpro.jp https://api.wanikani.com; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; base-uri 'self'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f7f0">
   <meta name="description" content="Explore how related Japanese words raise islands and form land bridges in a personal vocabulary atlas." data-i18n-attr="content:meta.description">
@@ -111,6 +111,18 @@
         <label class="drop" id="bunpro-drop"><span data-i18n="myBunpro.drop">Drop an export file here or choose one</span><input id="bunpro-file" type="file" accept=".json,application/json"></label>
         <p id="bunpro-progress" role="status" aria-live="polite"></p>
         <div class="form-actions" id="bunpro-actions" hidden><button type="button" id="bunpro-refresh" data-i18n="myBunpro.refresh">Refresh</button><button type="button" id="bunpro-forget" data-i18n="myBunpro.forget" hidden>Forget key</button><button type="button" id="bunpro-remove" data-i18n="myBunpro.remove">Remove my Bunpro data</button></div>
+      </div></section>
+      <section class="settings-row my-bunpro" aria-labelledby="my-wanikani-title"><div>
+        <h2 id="my-wanikani-title" data-i18n="myWaniKani.title">Your WaniKani map</h2>
+        <form id="wanikani-form">
+          <p><span data-i18n="myWaniKani.keyBefore">Paste a personal access token from</span> <a href="https://www.wanikani.com/settings/personal_access_tokens" target="_blank" rel="noopener noreferrer" data-i18n="myWaniKani.settingsLink">WaniKani Settings → API Tokens</a><span data-i18n="myWaniKani.keyAfter">. A token with no extra permissions is enough. It’s sent only to WaniKani and is not saved unless you choose Remember.</span></p>
+          <p data-i18n="myWaniKani.placement">Words are placed by matching their spelling and reading to the Bunpro layout. Words without a match are listed as awaiting placement.</p>
+          <div class="key-row"><label><span data-i18n="myWaniKani.keyLabel">WaniKani token</span><input id="wanikani-key" type="password" autocomplete="off" spellcheck="false"></label>
+            <button class="primary" id="wanikani-build" data-i18n="myBunpro.build">Build my map</button><button type="button" id="wanikani-cancel" data-i18n="myBunpro.cancel" hidden>Cancel</button></div>
+          <label id="wanikani-remember-row" class="check" hidden><input type="checkbox" id="wanikani-remember"> <span data-i18n="myBunpro.remember">Remember on this device. Anyone using this browser profile could read it.</span></label>
+        </form>
+        <p id="wanikani-progress" class="progress" role="status" aria-live="polite"></p>
+        <div class="form-actions" id="wanikani-actions" hidden><button type="button" id="wanikani-refresh" data-i18n="myBunpro.refresh">Refresh</button><button type="button" id="wanikani-forget" data-i18n="myWaniKani.forget" hidden>Forget token</button><button type="button" id="wanikani-remove" data-i18n="myWaniKani.remove">Remove my WaniKani data</button></div>
       </div></section>
       <div class="settings-row"><div><h2><label for="geography" data-i18n="settings.geography">Geography</label></h2><p data-i18n="settings.geography.help">Semantic continents group Bunpro definitions into neighborhoods of related meanings.</p></div><select id="geography"><option value="continents" data-i18n="geography.continents">Semantic continents</option><option value="islands" data-i18n="geography.islands">Original islands</option><option value="orthographic-ridges-v1" data-i18n="geography.orthographic">Orthographic islands</option></select></div>
       <div class="settings-row"><div><h2 data-i18n="settings.highlight">JLPT highlight</h2><p data-i18n="settings.highlight.help">Emphasize words at one level on the map.</p></div><label class="map-level"><span class="sr" data-i18n="settings.highlight.label">Highlight JLPT level on map</span><select id="map-level"><option value="" data-i18n="settings.highlight.all">All JLPT levels</option></select></label></div>
