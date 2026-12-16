@@ -195,6 +195,7 @@ function setCollection(type, latest=true, nextGeography=null, remember=true) {
   pauseReplay();
   replay=continuingHistory?{scope:null,returnDate:continuingHistory.returnDate,timer:0}:null;
   const same=collection===type;
+  compare.surface=null;
   if (!same) {
     sessionWaterlines.set(collection,waterline);
     waterline=sessionWaterlines.get(type)??defaultWaterline(type);
@@ -636,7 +637,7 @@ function renderDetail() {
     const list=element("ol",undefined,"weak-spots");
     for (const {group,weak,total} of spots) {
       const item=element("li"),open=button("",()=>{
-        if (orthographic) exploreSpelling(group.id,group);else selectSubtopic(group);
+        if (orthographic) exploreSpelling(group.id,group.anchors[0]);else selectSubtopic(group);
       },"weak-place");
       open.append(language(element("strong",group.ja),"ja"));
       const sub=subtitle(group,orthographic?"ja":undefined);if (sub) open.append(sub);
@@ -898,6 +899,7 @@ function renderPlayer() {
     ...replayDates().map(day=>new Option(historyDate(day),day===""?"start":day)));
   menu.value=compare.date===null?"off":compare.date===""?"start":compare.date;
   if (menu.value==="") {compare.date=null;menu.value="off";}
+  if (recording) for (const node of $("history-player").querySelectorAll("button,select,input")) node.disabled=node.id!=="history-record";
   updatePlayButton();
 }
 // Compare two dates: the chosen earlier date is drawn beneath a draggable divider,
@@ -905,9 +907,10 @@ function renderPlayer() {
 const compare={date:null,split:.5,key:"",surface:null};
 const comparing=()=>Boolean(replay) && compare.date!==null && view==="atlas";
 function compareSurface() {
-  const key=[compare.date,waterline,themeMode,collection,geography].join("|");
+  const key=[compare.date,waterline,themeMode,collection,geography,Boolean(replay?.scope)].join("|");
   if (compare.key!==key || !compare.surface) {
-    const words=continental?continentalWords(sourceRows(),atDate(sourceRows(),compare.date)):rows();
+    // An island replay freezes the continent layout, so the earlier date uses the same one.
+    const words=continental && !replay?.scope?continentalWords(sourceRows(),atDate(sourceRows(),compare.date)):rows();
     const shown=atDate(words,compare.date);
     const theme=themeMode?distributionMap(shown,bandwidth(),continental,themeMode,true):null;
     const field=theme?theme.field:density(shown,bandwidth(),undefined,continental);
@@ -920,10 +923,12 @@ function showCompare() {
   const on=comparing();
   $("compare-surface").hidden=$("compare-divider").hidden=!on;
   $("ocean").classList.toggle("comparing",on);
-  if (!on) {$("word-ink").style.clipPath="";return;}
+  // Current-date layers (word dots and labels, and the fade between dates) stay right of the divider.
+  const current=[$("word-ink"),$("word-labels"),$("previous-surface")];
+  if (!on) {for (const layer of current) layer.style.clipPath="";return;}
   const percent=compare.split*100;
   $("compare-surface").style.clipPath="inset(0 "+(100-percent)+"% 0 0)";
-  $("word-ink").style.clipPath="inset(0 0 0 "+percent+"%)";
+  for (const layer of current) layer.style.clipPath="inset(0 0 0 "+percent+"%)";
   $("compare-divider").style.left=percent+"%";
   $("compare-before").textContent=historyDate(compare.date);
   $("compare-after").textContent=historyDate(date);
@@ -970,16 +975,21 @@ async function recordHistory() {
   pauseReplay();
   const control=$("history-record"),returnTo=date,session={cancelled:false};
   recording=session;
+  // Other History controls would move the date under the recording, so they wait for it.
+  const locked=[...$("history-player").querySelectorAll("button,select,input")].filter(node=>node!==control && !node.disabled);
+  locked.push($("history-toggle"),$("color-mode"),$("flat-view"),$("relief-view"));
+  for (const node of locked) node.disabled=true;
+  let recorder=null;
   try {
     const {canvas,scale}=mapCanvas($("ocean"));
     const type=["video/webm;codecs=vp9","video/webm","video/mp4"].find(type=>MediaRecorder.isTypeSupported(type));
-    const recorder=new MediaRecorder(canvas.captureStream(30),type?{mimeType:type}:undefined);
+    recorder=new MediaRecorder(canvas.captureStream(30),type?{mimeType:type}:undefined);
     const chunks=[],stopped=new Promise(resolve=>{recorder.onstop=resolve;});
     recorder.ondataavailable=event=>{if (event.data.size) chunks.push(event.data);};
     showHistoryDate(0);await nextPaint();
     drawMap(canvas,{...mapLayers(),scale});
     recorder.start();
-    for (let i=0;i<list.length && !session.cancelled;i++) {
+    for (let i=0;i<list.length && !session.cancelled && replay;i++) {
       if (i) {showHistoryDate(i);await nextPaint();}
       control.textContent=t("history.recording",{n:i+1,total:list.length});
       // Each date is held for a beat, redrawn so the stream keeps producing frames.
@@ -996,6 +1006,8 @@ async function recordHistory() {
   } catch {
     $("notice").textContent=t("notice.recordFailed");
   } finally {
+    if (recorder && recorder.state!=="inactive") recorder.stop();
+    for (const node of locked) node.disabled=false;
     recording=null;control.textContent=t("history.record");
     const index=replayDates().indexOf(returnTo);
     if (replay && index>=0) showHistoryDate(index);
@@ -1246,7 +1258,7 @@ function flyTo(point,zoom=chart.zoom) {
 bindMapSearch({openRecord,leadGloss,tagged,subtitle,context:()=>({rows:rows(),active,continental,orthographic,regions,subtopics,visibleTopics,
   isBunpro:isBunpro(collection),
   openContinent(continent) {flyTo(continent,1);selectContinent(continent);},
-  openSpelling(region) {exploreSpelling(region.id,region);},
+  openSpelling(region) {exploreSpelling(region.id,region.anchors[0]);},
   openSubtopic(group) {selectSubtopic(group);},
   openIsland(place) {flyTo(place,Math.max(chart.zoom,wordDetailZoom));selectIsland(land.ids[cell(place)],cell(place));},
 })});
@@ -1261,8 +1273,15 @@ function mapLayers() {
   // Word dots belong to the current date, so the earlier side shows only its land.
   canvases.push(comparing()?{canvas:$("word-ink"),clip:[compare.split,1]}:$("word-ink"));
   const shown=t("totals.words",{n:active.length})+" · "+historyDate(date);
+  const rect=$("ocean").getBoundingClientRect();
+  const rightOfDivider=node=>{
+    if (!comparing()) return true;
+    const box=node.getBoundingClientRect();
+    return box.left+box.width/2>=rect.left+rect.width*compare.split;
+  };
   return {ocean:$("ocean"),canvases,background:tilted?globeSea:undefined,
-    labels:$("ocean").querySelectorAll("#marks .place,#word-labels > *"),pins:$("marks").querySelectorAll(".pin"),
+    labels:[...$("marks").querySelectorAll(".place"),...[...$("word-labels").children].filter(rightOfDivider)],
+    pins:[...$("marks").querySelectorAll(".pin")].filter(rightOfDivider),
     footer:{left:t("image.footer",{collection:name}),right:comparing()?historyDate(compare.date)+" | "+shown:shown}};
 }
 // Save the map as it is on screen, with the collection, word count and date in a footer.
