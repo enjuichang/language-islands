@@ -421,6 +421,7 @@ function selectSubtopic(subtopic,anchor=subtopic.anchors[0]) {
   renderDetail();renderMarks();
 }
 function renderMarks() {
+  syncShareUrl();
   const marks=$("marks");
   marks.replaceChildren();
   const local=isBunpro(collection);
@@ -480,7 +481,6 @@ function renderMarks() {
     position(pin,point.x,point.y);marks.append(pin);
   }
   renderZoomLabels();
-  syncShareUrl();
 }
 // The address follows the view, so a reload or a shared link opens the same place.
 // replaceState is throttled by browsers, so camera moves settle before it is written.
@@ -489,11 +489,14 @@ function syncShareUrl() {
   if (!shareDefaults) return;
   clearTimeout(shareTimer);
   shareTimer=setTimeout(()=>{
-    const ocean=$("ocean"),center=shownFrame && !tilted?worldPoint({x:ocean.clientWidth/2,y:ocean.clientHeight/2},shownFrame):null;
+    const ocean=$("ocean"),flat=shownFrame && !tilted?worldPoint({x:ocean.clientWidth/2,y:ocean.clientHeight/2},shownFrame):null;
     const wordShown=!$("inspector").hidden && !selectedIsland && !selectedGroup && selected;
+    // The globe's facing is its center. A flat map at Fit world, centered, is the default view.
+    const center=tilted?{x:facing.x,y:facing.y}:flat && {x:wrapWorldX(flat.x),y:flat.y};
+    const fitted=!tilted && Math.abs(chart.zoom-chart.fitZoom())<.001 && center && Math.abs(center.x-7)<.01 && Math.abs(center.y-4.5)<.01;
     const search=writeShareState(location.search,{atlas:collection,geography,color:themeMode,history:Boolean(replay),
-      date:date===dates.at(-1)?null:date,word:wordShown?wordId(selected):null,zoom:chart.zoom,
-      center:center && {x:wrapWorldX(center.x),y:center.y},globe:tilted},
+      date:date===dates.at(-1)?null:date,word:wordShown?wordId(selected):null,zoom:fitted?1:chart.zoom,
+      center,globe:tilted},
       {atlas:shareDefaults.atlas,geography:isBunpro(collection)?"continents":"islands"});
     if (search!==location.search) history.replaceState(history.state,"",location.pathname+search+location.hash);
   },300);
@@ -1357,6 +1360,8 @@ function closeMapSearch(clear=true) {
 }
 $("map-search").addEventListener("input",renderMapSearch);
 $("map-search").addEventListener("keydown",event=>{
+  // Enter and Escape belong to the input method while a conversion is open.
+  if (event.isComposing || event.keyCode===229) return;
   const first=$("map-search-results").querySelector("button");
   if (event.key==="Enter" && first) {event.preventDefault();first.click();}
   else if (event.key==="ArrowDown" && first) {event.preventDefault();first.focus();}
@@ -1460,7 +1465,10 @@ async function start() {
   syncShareUrl();
 }
 function restoreView(shared) {
-  if (shared.globe) changeProjection(true);
+  if (shared.globe) {
+    changeProjection(true);
+    if (shared.center && !shared.word) {faceWorldPoint(shared.center);globeOriented=true;renderProjection();renderMarks();}
+  }
   const word=findWord(rows(),shared.word);
   if (word && word.status==="studied" && placed(word) && view==="atlas") {
     openRecord(word);

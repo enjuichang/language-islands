@@ -119,6 +119,9 @@ test("a phone fills its height with the map and keeps the language menu", async 
   const plane = await page.locator("#plane").boundingBox();
   const ocean = await page.locator("#ocean").boundingBox();
   assert.ok(plane.height >= ocean.height - 1, plane.height + " < " + ocean.height);
+  // The phone's fitted view is the default, so the address stays plain.
+  await page.waitForTimeout(500);
+  assert.equal(await page.evaluate(() => location.search), "");
   assert.equal(await page.locator(".mast-inner .language-switch").isVisible(), true);
   await page.selectOption("#language", "ja");
   await page.waitForFunction(() => document.documentElement.lang === "ja");

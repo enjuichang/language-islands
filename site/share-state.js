@@ -9,8 +9,9 @@ const collections=["bunpro","bunpro-mine","sample","personal"];
 const geographies=["continents","islands","orthographic-ridges-v1"];
 const colors=["proficiency","jlpt"];
 
-// Bunpro words have a stable id. Sample and personal words are named by their headword.
-export const wordId=word=>String(word.source_item_id ?? word.word);
+// Bunpro words have a stable id. Sample and personal words are named by headword and
+// reading, so homographs such as 生 (せい) and 生 (なま) stay apart.
+export const wordId=word=>String(word.source_item_id ?? (word.reading && word.reading!==word.word ? word.word+"|"+word.reading : word.word));
 export const findWord=(words,id)=>id ? words.find(word=>wordId(word)===id) ?? null : null;
 
 const finite=(value,min,max)=>{
@@ -35,21 +36,26 @@ export function readShareState(search) {
     globe:params.get("view")==="globe",
   };
 }
-// Writes the view into a copy of search. Defaults are left out so a plain visit keeps a plain address.
+// Writes the view into a copy of search. A plain visit keeps a plain address. Once anything
+// else is written, the collection and geography are too, because a recipient's own
+// defaults (their saved map or preferred geography) may differ from the sender's.
 // Parameters this module does not own, such as ?lang=, are kept.
 export function writeShareState(search,state,defaults={}) {
   const params=new URLSearchParams(search);
   for (const name of shareKeys) params.delete(name);
   const round=(n,digits)=>String(Number(n.toFixed(digits)));
-  if (state.atlas && state.atlas!==defaults.atlas) params.set("atlas",state.atlas);
-  if (state.geography && state.geography!==defaults.geography) params.set("geo",state.geography);
+  const plain=!state.color && !state.history && (state.date===undefined || state.date===null) && !state.word &&
+    !(state.zoom>1.001) && !state.globe;
+  if (state.atlas && (!plain || state.atlas!==defaults.atlas)) params.set("atlas",state.atlas);
+  if (state.geography && (!plain || state.geography!==defaults.geography)) params.set("geo",state.geography);
   if (state.color) params.set("color",state.color);
   if (state.history) params.set("mode","history");
   if (state.date!==undefined && state.date!==null && state.date!==defaults.date) params.set("at",state.date || "start");
   if (state.word) params.set("word",state.word);
-  if (state.zoom>1.001) {
-    params.set("z",round(state.zoom,2));
-    if (!state.word && state.center) {params.set("x",round(state.center.x,2));params.set("y",round(state.center.y,2));}
+  if (state.zoom>1.001) params.set("z",round(state.zoom,2));
+  // The flat map's center matters once zoomed in; the globe's facing matters at any zoom.
+  if (!state.word && state.center && (state.zoom>1.001 || state.globe)) {
+    params.set("x",round(state.center.x,2));params.set("y",round(state.center.y,2));
   }
   if (state.globe) params.set("view","globe");
   const text=params.toString();

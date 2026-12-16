@@ -263,7 +263,7 @@ export function camera(ocean, plane, onViewChange = ()=>{}) {
     onViewChange(zoom);
   }
   function center(point,atZoom=maximum>4?4:1.65) {
-    zoom=atZoom;
+    zoom=Math.max(1,Math.min(maximum,atZoom));
     centerX=wrapWorldX(point.x);
     measure();
     centerY=orbit||!h?point.y:clampY(point.y,ocean.clientHeight,h,zoom);
@@ -336,6 +336,6 @@ export function camera(ocean, plane, onViewChange = ()=>{}) {
     plane.style.transform = 'translate('+left+'px,'+top+'px) scale('+zoom+')';
     plane.style.setProperty("--inverse",1/zoom);
   }
-  return {reset,center,panBy,present,setMaximum(value){maximum=value;},setOrbit(handler){orbit=handler;apply();},
+  return {reset,center,panBy,present,fitZoom:fillZoom,setMaximum(value){maximum=value;},setOrbit(handler){orbit=handler;apply();},
     get zoom(){return zoom;},get frame(){return {w,h,left,top,zoom};}};
 }
