@@ -41,10 +41,13 @@ export const loadSnapshot = () => store("readonly", s => s.get("snapshot")).catc
 const saveSnapshot = snapshot => store("readwrite", s => s.put(snapshot, "snapshot"));
 const deleteSnapshot = () => store("readwrite", s => s.delete("snapshot"));
 // Each import's stages are logged beside the snapshot, so History can later show real stage change.
-export const loadStageLog = () => store("readonly", s => s.get("stage-log")).then(readLog).catch(() => emptyLog());
+// Reading for display tolerates errors; reading before a write does not, so a failed read
+// never replaces the stored history with a single import.
+const readStageLog = () => store("readonly", s => s.get("stage-log")).then(readLog);
+export const loadStageLog = () => readStageLog().catch(() => emptyLog());
 async function logStages(snapshot) {
   const observed = /^\d{4}-\d{2}-\d{2}/.test(snapshot.saved_at) ? snapshot.saved_at.slice(0, 10) : today();
-  const log = recordStages(await loadStageLog(), snapshot.words, observed);
+  const log = recordStages(await readStageLog(), snapshot.words, observed);
   await store("readwrite", s => s.put(log, "stage-log"));
 }
 

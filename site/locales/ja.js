@@ -297,7 +297,7 @@ export default {
   "myBunpro.refreshKey": "更新するにはキーをもう一度貼り付けてください。",
   "myBunpro.refreshFile": "更新するにはエクスポーターをもう一度実行し、新しいファイルをドロップしてください。",
   "myBunpro.forgotten": "この端末からキーを削除しました。地図は保存されたままです。",
-  "myBunpro.removed": "この端末から自分の Bunpro 地図を削除しました。",
+  "myBunpro.removed": "この端末から自分の Bunpro 地図と段階の履歴を削除しました。",
   "myBunpro.error.notJson": "このファイルは JSON ではありません。",
   "myBunpro.error.notExport": "Kotoba Islands の Bunpro エクスポートファイルではありません。",
   "myBunpro.error.incomplete": "エクスポートに ID、見出し語、Bunpro の段階のいずれかがない単語があります。",

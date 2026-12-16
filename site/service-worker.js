@@ -24,7 +24,8 @@ self.addEventListener("fetch",event=>{
     return;
   }
   const page=request.mode==="navigate";
-  if (!page && !path.endsWith(".json")) return;
+  // Only public data is cached: local/ holds a private snapshot served on localhost.
+  if (!page && (!path.endsWith(".json") || path.startsWith("local/"))) return;
   event.respondWith(fetch(request).then(response=>{
     if (response.ok) {const copy=response.clone();caches.open(cacheName).then(cache=>cache.put(page?url.origin+url.pathname:request,copy));}
     return response;

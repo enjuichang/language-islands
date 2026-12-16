@@ -297,7 +297,7 @@ export default {
   "myBunpro.refreshKey": "請再次貼上金鑰以重新整理。",
   "myBunpro.refreshFile": "請再次執行匯出工具，並拖放新檔案以重新整理。",
   "myBunpro.forgotten": "已在這台裝置上忘記金鑰。你的地圖仍會保留。",
-  "myBunpro.removed": "已從這台裝置移除你的 Bunpro 地圖。",
+  "myBunpro.removed": "已從這台裝置移除你的 Bunpro 地圖與階段紀錄。",
   "myBunpro.error.notJson": "這個檔案不是 JSON。",
   "myBunpro.error.notExport": "這不是 Kotoba Islands 的 Bunpro 匯出檔。",
   "myBunpro.error.incomplete": "匯出檔中有單字缺少 ID、詞條或 Bunpro 階段。",

@@ -19,7 +19,8 @@ test("a stage is known only from its first observation onward", () => {
   assert.equal(stageAt(log, "7", "2026-12-05"), "beginner");
   assert.equal(stageAt(log, "7", "2027-01-01"), "adept");
   assert.equal(stageAt(log, "8", "2027-01-01"), null);
-  assert.deepEqual(readLog({version: 2}), emptyLog());
+  assert.throws(() => readLog({version: 2}), /unknown version/);
+  assert.deepEqual(readLog(null), emptyLog());
   assert.equal(today(new Date("2026-12-16T23:59:00Z")), "2026-12-16");
 });
 
@@ -36,7 +37,19 @@ test("the local import appends to .private/stage-log.json", async () => {
     await logStages(folder, [{source_item_id: "1", srs_stage: "adept"}], "2026-12-08");
     const log = JSON.parse(await readFile(join(dir, "stage-log.json"), "utf8"));
     assert.deepEqual(log.words["1"], [["2026-12-01", "beginner"], ["2026-12-08", "adept"]]);
+    const {writeFile} = await import("node:fs/promises");
+    await writeFile(join(dir, "stage-log.json"), "{broken");
+    await assert.rejects(logStages(folder, [{source_item_id: "1", srs_stage: "seasoned"}], "2026-12-09"), /not valid JSON/);
+    assert.equal(await readFile(join(dir, "stage-log.json"), "utf8"), "{broken");
   } finally {
     await rm(dir, {recursive: true, force: true});
   }
+});
+
+test("an older observation never leaves two entries in a row with the same stage", () => {
+  const log = {version: 1, words: {"1050": [["2026-12-10", "adept"]]}};
+  const next = recordStages(log, [{source_item_id: 1050, srs_stage: "adept"}], "2026-12-05");
+  assert.deepEqual(next.words["1050"], [["2026-12-05", "adept"]]);
+  const mixed = recordStages(log, [{source_item_id: 1050, srs_stage: "beginner"}], "2026-12-05");
+  assert.deepEqual(mixed.words["1050"], [["2026-12-05", "beginner"], ["2026-12-10", "adept"]]);
 });

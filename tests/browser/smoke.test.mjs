@@ -192,7 +192,7 @@ test("the built site installs a service worker and opens offline", async () => {
   await page.waitForFunction(async () => (await caches.keys()).some(name => name.startsWith("kotoba-islands-")));
   await page.waitForFunction(async () => {
     const cache = await caches.open((await caches.keys()).find(name => name.startsWith("kotoba-islands-")));
-    return Boolean(await cache.match("./bunpro-atlas.json"));
+    return Boolean(await cache.match(new URL("/bunpro-atlas.json", location.origin).href));
   });
   await context.setOffline(true);
   await page.reload();

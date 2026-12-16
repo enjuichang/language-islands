@@ -8,7 +8,9 @@
 export const emptyLog=()=>({version:1,words:{}});
 const day=/^\d{4}-\d{2}-\d{2}$/;
 
+// A log from a newer version is refused rather than replaced, so its history isn't lost.
 export function readLog(value) {
+  if (value && typeof value==="object" && value.version!==undefined && value.version!==1) throw Error("The stage log has an unknown version ("+value.version+").");
   if (!value || value.version!==1 || typeof value.words!=="object" || Array.isArray(value.words)) return emptyLog();
   const words={};
   for (const [id,entries] of Object.entries(value.words)) {
@@ -31,7 +33,9 @@ export function recordStages(log,words,observedOn) {
     const later=(next.words[id] ?? []).filter(([when])=>when>observedOn);
     if (entries.at(-1)?.[0]===observedOn) entries.pop();
     if (entries.at(-1)?.[1]!==stage) entries.push([observedOn,stage]);
-    next.words[id]=[...entries,...later];
+    // An older observation can land before entries already logged: drop any that now repeat
+    // the stage before them, so each entry still marks a change.
+    next.words[id]=[...entries,...later].filter((entry,i,all)=>i===0 || all[i-1][1]!==entry[1]);
   }
   return next;
 }

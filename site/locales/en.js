@@ -297,7 +297,7 @@ export default {
   "myBunpro.refreshKey": "Paste your key again to refresh.",
   "myBunpro.refreshFile": "Run the exporter again and drop the new file to refresh.",
   "myBunpro.forgotten": "Key forgotten on this device. Your map is still saved.",
-  "myBunpro.removed": "Your Bunpro map was removed from this device.",
+  "myBunpro.removed": "Your Bunpro map and its stage history were removed from this device.",
   "myBunpro.error.notJson": "That file is not JSON.",
   "myBunpro.error.notExport": "This is not a Kotoba Islands Bunpro export.",
   "myBunpro.error.incomplete": "The export has a word without an ID, headword or Bunpro stage.",

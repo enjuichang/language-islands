@@ -24,7 +24,7 @@ const nightColors=[
 // Switches the shared palette in place, so the flat map and the globe both follow it.
 // Charts and globe meshes built before the switch must be rebuilt.
 export function setNight(on) {
-  (on?nightColors:dayColors).forEach((color,i)=>{terrainColors[i]=[...color];palette[i]=rgb(color);});
+  (on?nightColors:dayColors).forEach((color,i)=>{terrainColors[i].splice(0,color.length,...color);palette[i]=rgb(color);});
 }
 export const seaColor=()=>palette[0];
 

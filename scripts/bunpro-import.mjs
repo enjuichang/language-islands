@@ -8,7 +8,12 @@ import {readLog, recordStages, today} from "../site/stage-log.js";
 // stage, so the log is the only record of how stages change between imports.
 export async function logStages(folder, words, observedOn = today()) {
   const target = new URL("stage-log.json", folder), temp = new URL("stage-log." + process.pid + ".tmp", folder);
-  const before = readLog(JSON.parse(await readFile(target, "utf8").catch(() => "null")));
+  // Only a missing file starts a new log. Any other read or parse error stops here, so the
+  // history is never overwritten with a single import.
+  const text = await readFile(target, "utf8").catch(error => { if (error.code === "ENOENT") return "null"; throw error; });
+  let parsed;
+  try { parsed = JSON.parse(text); } catch { throw Error("stage-log.json is not valid JSON; fix or move it before importing again."); }
+  const before = readLog(parsed);
   await writeFile(temp, JSON.stringify(recordStages(before, words, observedOn)), {mode: 0o600});
   await rename(temp, target);
 }
