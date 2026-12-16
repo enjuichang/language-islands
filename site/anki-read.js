@@ -57,12 +57,19 @@ export function fieldText(value) {
     .replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (match, name) => name[0] === "#" ? codePoint(name) : entities[name.toLowerCase()] ?? match)
     .replace(/\s+/g, " ").trim();
 }
-// Anki's Japanese furigana, such as 食[た]べる or 日本[にほん] 語[ご], gives a word and a reading.
-const kanjiRun = /[\p{Script=Han}々ヶ〆]+\[([^\]]*)\]/gu;
+// Anki's Japanese furigana, such as 食[た]べる, お金[おかね] or 日本[にほん] 語[ご], gives a word and
+// a reading. As in Anki, a bracket covers the text back to the previous space. A bracket that
+// holds anything but kana, such as 行く [godan], is a note: it is dropped and gives no reading.
+const furigana = / ?([^ [\]>]+?)\[([^\]]*)\]/g;
+const kana = /^[\p{Script=Hiragana}\p{Script=Katakana}ー・]+$/u;
 export function splitFurigana(value) {
   const text = fieldText(value);
   if (!/\[[^\]]*\]/.test(text)) return {word:text, reading:""};
-  return {word:text.replace(/\[[^\]]*\]/g, "").replace(/\s+/g, ""), reading:text.replace(kanjiRun, "$1").replace(/\[[^\]]*\]/g, "").replace(/\s+/g, "")};
+  let ruby = false;
+  const reading = text.replace(furigana, (match, base, over) => kana.test(over) ? (ruby = true, over) : base)
+    .replace(/\s*\[[^\]]*\]/g, "").replace(/\s+/g, "");
+  const word = text.replace(furigana, "$1").replace(/\s*\[[^\]]*\]/g, "").replace(/\s+/g, "");
+  return {word, reading:ruby ? reading : ""};
 }
 
 // Field names, in the order the visitor will see them, with a first guess for each role.
@@ -95,14 +102,16 @@ export function wordFrom(fields, mapping) {
 
 const later = (a, b) => !a ? b : stages.indexOf(a) >= stages.indexOf(b) ? a : b;
 // One word per note: the most advanced of its cards, first studied at its earliest review.
-export function notesToWords(cards, reviews, mapping, timeZone) {
+// `stats.skipped` counts studied cards whose word field is empty, such as another note type's.
+export function notesToWords(cards, reviews, mapping, timeZone, stats = {}) {
+  stats.skipped ??= 0;
   const notes = new Map();
   for (const card of cards) {
     const stage = ankiStage(card);
     if (!stage) continue;
     const fields = Object.fromEntries(Object.entries(card.fields ?? {}).map(([name, field]) => [name, field?.value ?? ""]));
     const word = wordFrom(fields, mapping);
-    if (!word.word) continue;
+    if (!word.word) { stats.skipped++; continue; }
     const first = Math.min(...(reviews?.[card.cardId] ?? []).map(r => Number(r.id)).filter(Number.isFinite));
     const id = "anki:" + card.note;
     const prior = notes.get(id);
@@ -116,11 +125,14 @@ export function notesToWords(cards, reviews, mapping, timeZone) {
 export const snapshotOf = words => ({format:learnerFormat, version:1, source:"anki", exported_at:new Date().toISOString(), words});
 
 const chunk = (list, size) => Array.from({length:Math.ceil(list.length / size)}, (_, i) => list.slice(i * size, i * size + size));
-// The field names used by studied notes in a deck, from a sample of its cards.
+// The field names used by studied notes in a deck, from up to 100 cards spread across it, so a
+// deck that mixes note types usually shows each type's fields.
 export async function deckFields(invoke, deck) {
   const ids = (await invoke("findCards", {query:deckQuery(deck) + " -is:new"})) ?? [];
   if (!ids.length) return {count:0, names:[], sample:[]};
-  const sample = (await invoke("cardsInfo", {cards:ids.slice(0, 50)})) ?? [];
+  const step = Math.max(1, ids.length / 100);
+  const spread = [...new Set(Array.from({length:Math.min(100, ids.length)}, (_, i) => ids[Math.floor(i * step)]))];
+  const sample = (await invoke("cardsInfo", {cards:spread})) ?? [];
   const names = [];
   for (const card of sample) for (const [name, field] of Object.entries(card.fields ?? {}).sort((a, b) => (a[1]?.order ?? 0) - (b[1]?.order ?? 0))) {
     if (!names.includes(name)) names.push(name);
@@ -140,7 +152,8 @@ export async function readAnkiDeck(invoke, {deck, mapping, onProgress, signal, t
     Object.assign(reviews, (await invoke("getReviewsOfCards", {cards:part})) ?? {});
   }
   check();
-  return snapshotOf(notesToWords(cards, reviews, mapping, timeZone));
+  const stats = {};
+  return {...snapshotOf(notesToWords(cards, reviews, mapping, timeZone, stats)), skipped:stats.skipped};
 }
 
 // "Notes in Plain Text" export: optional #key:value header lines, then rows separated by a tab
@@ -193,13 +206,14 @@ export function parseAnkiText(text) {
 }
 
 // Words from an export. It carries no review history, so every word is Beginner with no date.
-export function textToWords({rows, columns}, mapping) {
+export function textToWords({rows, columns}, mapping, stats = {}) {
+  stats.skipped ??= 0;
   const guid = columns.find(c => c.role === "guid")?.index;
   const words = new Map();
   for (const row of rows) {
     const fields = Object.fromEntries(row.map((value, i) => [String(i), value]));
     const word = wordFrom(fields, mapping);
-    if (!word.word) continue;
+    if (!word.word) { stats.skipped++; continue; }
     const id = guid !== undefined && row[guid] ? "anki:" + row[guid].trim() : "anki:" + word.word + "|" + word.reading;
     if (!words.has(id.slice(0, 80))) words.set(id.slice(0, 80), {source_item_id:id.slice(0, 80), ...word, srs_stage:stages[0], studied_on:""});
   }

@@ -361,6 +361,7 @@ export default {
   "myAnki.chooseWord": "請先選擇單字所在的欄位。",
   "myAnki.progress": "正在讀取你的卡片 · 第 {page} 批，共 {pages} 批…",
   "myAnki.refreshFile": "請拖放新的匯出檔以重新整理。",
+  "myAnki.skipped": "{result} · 有 {n} 張卡片的單字欄位是空的，已略過。它們的筆記類型可能使用其他欄位。",
   "myAnki.removed": "已從這台裝置移除你的 Anki 地圖。",
   "myAnki.error.unreachable": "無法連線到 Anki。請開啟已安裝 AnkiConnect 的 Anki 桌面版後再試一次。Safari 無法連線，請改用 Chrome、Edge 或 Firefox，或拖放匯出檔。",
   "myAnki.error.http": "AnkiConnect 回傳了 HTTP {status}。",

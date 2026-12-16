@@ -361,6 +361,7 @@ export default {
   "myAnki.chooseWord": "Choose which field holds the word first.",
   "myAnki.progress": "Reading your cards · batch {page} of {pages}…",
   "myAnki.refreshFile": "Drop a new export to refresh.",
+  "myAnki.skipped": {one: "{result} · {n} card had an empty word field and was left out. Its note type may use another field.", other: "{result} · {n} cards had an empty word field and were left out. Their note type may use another field."},
   "myAnki.removed": "Your Anki map was removed from this device.",
   "myAnki.error.unreachable": "Anki could not be reached. Open Anki desktop with AnkiConnect installed, then try again. Safari can’t connect, so use Chrome, Edge or Firefox, or drop an export instead.",
   "myAnki.error.http": "AnkiConnect returned HTTP {status}.",

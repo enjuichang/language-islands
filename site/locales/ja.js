@@ -361,6 +361,7 @@ export default {
   "myAnki.chooseWord": "先に単語のフィールドを選んでください。",
   "myAnki.progress": "カードを読み込んでいます · {page} / {pages} 回目…",
   "myAnki.refreshFile": "更新するには新しいエクスポートをドロップしてください。",
+  "myAnki.skipped": "{result} · 単語フィールドが空のカード {n} 枚は含めませんでした。別のノートタイプでは別のフィールドを使っている可能性があります。",
   "myAnki.removed": "この端末から自分の Anki 地図を削除しました。",
   "myAnki.error.unreachable": "Anki に接続できませんでした。AnkiConnect をインストールした Anki デスクトップ版を開いて、もう一度お試しください。Safari からは接続できないため、Chrome、Edge、Firefox を使うか、エクスポートをドロップしてください。",
   "myAnki.error.http": "AnkiConnect が HTTP {status} を返しました。",

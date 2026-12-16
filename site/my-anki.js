@@ -21,7 +21,7 @@ export function bindMyAnki({$, atlas, onMap, onRemove}) {
   const form = $("anki-form"), progress = $("anki-progress"), deck = $("anki-deck");
   const roles = {word:$("anki-word"), reading:$("anki-reading"), meaning:$("anki-meaning")};
   // The source being mapped: AnkiConnect with its sample cards, or a parsed export.
-  let source = null, controller = null, invoke = null;
+  let source = null, controller = null, invoke = null, deckRequest = 0;
   const mapping = () => Object.fromEntries(Object.entries(roles).map(([role, select]) => [role, select.value]));
   const say = text => { progress.textContent = text; };
   function actions(hasMap) { $("anki-actions").hidden = !hasMap; }
@@ -43,8 +43,11 @@ export function bindMyAnki({$, atlas, onMap, onRemove}) {
 
   async function showDeck(name) {
     say(t("myAnki.readingDeck", {deck:name}));
+    const request = ++deckRequest;
     const {count, names, sample} = await deckFields(invoke, name);
-    source = {kind:"live", deck:name, sample};
+    // Another deck was chosen while this one was read.
+    if (request !== deckRequest) return;
+    source = {kind:"live", deck:name, sample, invoke};
     const prior = readPreferences();
     fillFields(names.map(n => ({value:n, label:n})), prior.deck === name && prior.mapping ? prior.mapping : guessFields(names));
     form.hidden = false;
@@ -96,24 +99,29 @@ export function bindMyAnki({$, atlas, onMap, onRemove}) {
 
   form.onsubmit = async event => {
     event.preventDefault();
-    if (!source || !roles.word.value) { say(t("myAnki.chooseWord")); return; }
+    // The source is fixed for this build, even if the visitor picks another deck or file meanwhile.
+    const from = source;
+    if (!from || !roles.word.value) { say(t("myAnki.chooseWord")); return; }
     controller = new AbortController();
     const {signal} = controller;
-    $("anki-build").disabled = true; $("anki-cancel").hidden = source.kind !== "live";
+    $("anki-build").disabled = true; $("anki-cancel").hidden = from.kind !== "live";
     try {
       const choice = mapping();
-      const raw = source.kind === "live" ?
-        await readAnkiDeck(invoke, {deck:source.deck, mapping:choice, signal, onProgress:info => say(t("myAnki.progress", {page:info.page, pages:info.pages}))}) :
-        snapshotOf(textToWords(source.parsed, choice));
+      const stats = {};
+      const raw = from.kind === "live" ?
+        await readAnkiDeck(from.invoke, {deck:from.deck, mapping:choice, signal, onProgress:info => say(t("myAnki.progress", {page:info.page, pages:info.pages}))}) :
+        snapshotOf(textToWords(from.parsed, choice, stats));
+      const skipped = raw.skipped ?? stats.skipped ?? 0;
       const snapshot = readLearnerSnapshot(raw, "anki");
       if (!snapshot.words.length) throw Object.assign(Error(), {i18n:["myAnki.error.noWords", {}]});
       const map = await ankiMap(snapshot, atlas());
       if (!map.words.length) throw Object.assign(Error(), {i18n:["myBunpro.error.noneplaced", {}]});
       const before = await loadAnki();
       await saveSaved(saved, snapshot);
-      writePreferences(source.kind === "live" ? {from:"live", deck:source.deck, mapping:choice} : {from:"file"});
+      writePreferences(from.kind === "live" ? {from:"live", deck:from.deck, mapping:choice} : {from:"file"});
       const changes = before ? snapshotChanges(before, snapshot) : null;
-      say(changes ? t("myBunpro.changes", {summary:summary(map), ...changes}) : summary(map));
+      const result = changes ? t("myBunpro.changes", {summary:summary(map), ...changes}) : summary(map);
+      say(skipped ? t("myAnki.skipped", {result, n:skipped}) : result);
       actions(true);
       onMap(map);
     } catch (error) {

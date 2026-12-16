@@ -15,6 +15,12 @@ test("Anki furigana gives the word and its reading", () => {
   assert.deepEqual(splitFurigana(" 日本[にほん] 語[ご]"), {word:"日本語", reading:"にほんご"});
   assert.deepEqual(splitFurigana("お 茶[ちゃ]"), {word:"お茶", reading:"おちゃ"});
   assert.deepEqual(splitFurigana("<b>猫</b>"), {word:"猫", reading:""});
+  assert.deepEqual(splitFurigana("お金[おかね]"), {word:"お金", reading:"おかね"});
+  assert.deepEqual(splitFurigana("ご飯[ごはん]を 食[た]べる"), {word:"ご飯を食べる", reading:"ごはんをたべる"});
+  assert.deepEqual(splitFurigana("食べ物[たべもの]"), {word:"食べ物", reading:"たべもの"});
+  // A bracketed note is not furigana, so the Reading field still decides.
+  assert.deepEqual(splitFurigana("行く [godan]"), {word:"行く", reading:""});
+  assert.deepEqual(splitFurigana("食べる[v]"), {word:"食べる", reading:""});
 });
 
 test("field guesses cover common Japanese note types and fall back to the first fields", () => {
@@ -48,7 +54,9 @@ const reviews = {11:[{id:Date.UTC(2025, 2, 3, 12)}, {id:Date.UTC(2025, 2, 1, 12)
 const mapping = {word:"Expression", reading:"Reading", meaning:"Meaning"};
 
 test("one word per note, at its most advanced card and its earliest review", () => {
-  const words = notesToWords(cards, reviews, mapping, "UTC");
+  const stats = {};
+  const words = notesToWords(cards, reviews, mapping, "UTC", stats);
+  assert.equal(stats.skipped, 1);
   assert.deepEqual(words, [
     {source_item_id:"anki:1", word:"食べる", reading:"たべる", en:"to eat", srs_stage:"master", studied_on:"2025-02-01"},
     {source_item_id:"anki:2", word:"飲む", reading:"のむ", en:"to drink", srs_stage:"beginner", studied_on:""},
@@ -82,6 +90,7 @@ test("AnkiConnect reads a deck with simple requests, version 6 and the optional 
   const progress = [];
   const snapshot = await readAnkiDeck(invoke, {deck:"日本語", mapping, timeZone:"UTC", onProgress:info => progress.push(info)});
   assert.deepEqual(readLearnerSnapshot(JSON.parse(JSON.stringify(snapshot)), "anki").words.map(w => w.source_item_id), ["anki:1", "anki:2"]);
+  assert.equal(snapshot.skipped, 1);
   assert.deepEqual(progress, [{step:"cards", page:1, pages:1}]);
   for (const {url, body, init} of log) {
     assert.equal(url, "http://127.0.0.1:8765");
@@ -107,7 +116,9 @@ test("a Notes in Plain Text export with headers, quotes and furigana", () => {
   const parsed = parseAnkiText(text);
   assert.deepEqual(parsed.columns.map(c => [c.index, c.role]), [[0, "guid"], [1, "notetype"], [2, "deck"], [3, ""], [4, ""]]);
   assert.equal(parsed.columns[3].sample, "食[た]べる");
-  const words = textToWords(parsed, {word:"3", reading:"", meaning:"4"});
+  const stats = {};
+  const words = textToWords(parsed, {word:"3", reading:"", meaning:"4"}, stats);
+  assert.equal(stats.skipped, 1);
   assert.deepEqual(words, [
     {source_item_id:"anki:a1", word:"食べる", reading:"たべる", en:"to eat consume", srs_stage:"beginner", studied_on:""},
     {source_item_id:"anki:b2", word:"猫", reading:"", en:"cat", srs_stage:"beginner", studied_on:""},
