@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {execFile} from "node:child_process";
-import {access, mkdtemp, readdir, readFile, rm} from "node:fs/promises";
+import {access, mkdtemp, readdir, readFile, rm, writeFile} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {dirname, join} from "node:path";
 import {promisify} from "node:util";
@@ -38,6 +38,17 @@ test("every relative import in the built site resolves to a published file", asy
         await access(join(out, dirname(page), path)).catch(() => assert.fail(page + " links to missing " + path));
       }
     }
+  } finally {
+    await rm(folder, {recursive: true, force: true});
+  }
+});
+
+test("the build refuses an output folder that holds other files", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "kotoba-guard-"));
+  try {
+    await writeFile(join(folder, "keep.txt"), "mine");
+    await assert.rejects(run(process.execPath, [join(root, "scripts/build.mjs"), "--out", folder]), /--out must be/);
+    assert.equal(await readFile(join(folder, "keep.txt"), "utf8"), "mine");
   } finally {
     await rm(folder, {recursive: true, force: true});
   }

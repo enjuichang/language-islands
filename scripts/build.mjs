@@ -1,7 +1,7 @@
-import {mkdir, copyFile, readFile, writeFile, mkdtemp, rename, rm} from "node:fs/promises";
+import {mkdir, copyFile, readdir, readFile, writeFile, mkdtemp, rename, rm} from "node:fs/promises";
 import {createHash} from "node:crypto";
 import {fileURLToPath} from "node:url";
-import {dirname, join, resolve} from "node:path";
+import {dirname, join, resolve, sep} from "node:path";
 import {parseArgs} from "node:util";
 import {locales, localizeHtml} from "../site/i18n.js";
 import {moduleGraph} from "./module-graph.mjs";
@@ -11,6 +11,12 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 // --out writes somewhere other than dist/, which the tests use to build into a temporary folder.
 const {values:options} = parseArgs({options:{out:{type:"string"}}});
 const out = options.out ? resolve(options.out) : join(root, "dist");
+// The build replaces out wholesale, so refuse anything that could hold other files.
+if (options.out) {
+  const existing = await readdir(out).catch(error => {if (error.code==="ENOENT") return null; throw error;});
+  if (existing?.length && !existing.includes(".nojekyll")) throw Error("--out must be a new folder or an earlier build: "+out);
+  if ((root+sep).startsWith(out+sep)) throw Error("--out must not contain the repository: "+out);
+}
 const stage = await mkdtemp(join(options.out ? dirname(out) : root, ".build-"));
 try {
   // Keep the entry module and every module it reaches, the worker included, on the same release.
