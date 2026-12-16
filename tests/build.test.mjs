@@ -32,8 +32,13 @@ test("every relative import in the built site resolves to a published file", asy
         await access(join(assets, dirname(name), specifier)).catch(() => assert.fail(name + " imports missing " + specifier));
       }
     }
-    for (const page of ["index.html", "ja/index.html", "zh-hant/index.html"]) {
+    const domain = (await readFile(join(root, "CNAME"), "utf8")).trim();
+    await access(join(out, "og-image.png"));
+    for (const [page, locale] of [["index.html", "en_US"], ["ja/index.html", "ja_JP"], ["zh-hant/index.html", "zh_TW"]]) {
       const html = await readFile(join(out, page), "utf8");
+      // Link previews: an absolute image on the custom domain and a locale for each language folder.
+      assert.ok(html.includes('<meta property="og:image" content="https://' + domain + '/og-image.png">'), page);
+      assert.match(html, new RegExp('property="og:locale" content="' + locale + '"'), page);
       for (const [, path] of html.matchAll(/(?:src|href)="(\.{1,2}\/[^"#?]*)"/g)) {
         if (path.endsWith("/")) continue;
         await access(join(out, dirname(page), path)).catch(() => assert.fail(page + " links to missing " + path));

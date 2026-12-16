@@ -3,6 +3,7 @@
 // Only the keyless snapshot is saved, in IndexedDB.
 import {bunproBase, fetchVocabulary, paced, reader} from "./bunpro-fetch.js";
 import {t} from "./i18n.js";
+import {readAtlas} from "./atlas-format.js";
 import {readSnapshot, catalogFromAtlas, catalogFromCompact, normalize, snapshotChanges} from "./bunpro-catalog.js";
 
 // Bunpro does not send CORS headers to this site (checked 2026-12-13), so a key works only
@@ -54,7 +55,8 @@ export async function loadCatalog(atlas) {
     if (!atlas) {
       const response = await fetch(fromRoot("bunpro-atlas.json"));
       if (!response.ok) throw Object.assign(Error(), {i18n:["myBunpro.error.layout", {}]});
-      atlas = await response.json();
+      atlas = readAtlas(await response.json());
+      if (!atlas) throw Object.assign(Error(), {i18n:["myBunpro.error.layout", {}]});
     }
     catalog = catalogFromAtlas(atlas);
   }

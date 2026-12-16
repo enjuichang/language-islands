@@ -6,6 +6,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f8f7f0">
   <meta name="description" content="Explore how related Japanese words raise islands and form land bridges in a personal vocabulary atlas." data-i18n-attr="content:meta.description">
+  <!-- Link previews. The build makes og:image absolute with the domain in CNAME. -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Kotoba Islands · ことば諸島">
+  <meta property="og:title" content="Kotoba Islands · Vocabulary atlas" data-i18n-attr="content:meta.title">
+  <meta property="og:description" content="Explore how related Japanese words raise islands and form land bridges in a personal vocabulary atlas." data-i18n-attr="content:meta.description">
+  <meta property="og:locale" content="en_US" data-i18n-attr="content:meta.ogLocale">
+  <meta property="og:image" content="./og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A sea chart of Japanese vocabulary islands, grouped into six semantic continents." data-i18n-attr="content:meta.imageAlt">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="./seal.svg">
   <link rel="stylesheet" href="./styles.css">
   <link rel="alternate" hreflang="en" href="./">
@@ -40,7 +51,7 @@
           <div id="map-search-results" aria-label="Search results" data-i18n-attr="aria-label:search.results" hidden></div></div>
       </div>
       <div class="compass map-furniture" aria-hidden="true"><span data-i18n="compass.north">N</span><i></i></div>
-      <div class="map-controls map-furniture"><button id="zoom-in" aria-label="Zoom in" data-i18n-attr="aria-label:controls.zoomIn">+</button><button id="zoom-out" aria-label="Zoom out" data-i18n-attr="aria-label:controls.zoomOut">−</button><button id="fit" aria-label="Fit world" title="Fit world" data-i18n-attr="aria-label:controls.fit;title:controls.fit">⛶</button><button id="turn-left" aria-label="Rotate left" title="Rotate left" data-i18n-attr="aria-label:controls.rotateLeft;title:controls.rotateLeft" hidden>↶</button><button id="turn-right" aria-label="Rotate right" title="Rotate right" data-i18n-attr="aria-label:controls.rotateRight;title:controls.rotateRight" hidden>↷</button></div>
+      <div class="map-controls map-furniture"><button id="zoom-in" aria-label="Zoom in" data-i18n-attr="aria-label:controls.zoomIn">+</button><button id="zoom-out" aria-label="Zoom out" data-i18n-attr="aria-label:controls.zoomOut">−</button><button id="fit" aria-label="Fit world" title="Fit world" data-i18n-attr="aria-label:controls.fit;title:controls.fit">⛶</button><button id="turn-left" aria-label="Rotate left" title="Rotate left" data-i18n-attr="aria-label:controls.rotateLeft;title:controls.rotateLeft" hidden>↶</button><button id="turn-right" aria-label="Rotate right" title="Rotate right" data-i18n-attr="aria-label:controls.rotateRight;title:controls.rotateRight" hidden>↷</button><button id="save-image" aria-label="Save map image" title="Save map image" data-i18n-attr="aria-label:controls.saveImage;title:controls.saveImage"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v9m-4-4 4 4 4-4M4 14v2.5h12V14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
       <div class="map-key map-furniture"><span id="terrain-key" class="legend"><i></i> <span data-i18n="legend.sea">Sea</span> <i></i> <span data-i18n="legend.shore">Shore</span> <i></i> <span data-i18n="legend.peak">Peak</span></span><div id="theme-key" hidden><strong id="theme-title"></strong><div id="theme-scale"></div><div id="theme-special"></div><small id="historical-stage" data-i18n="legend.latestStages" hidden>Stages from latest import</small></div><span id="history-key" data-i18n="legend.newLand" hidden>New land</span></div>
       <section id="history-player" class="map-furniture" aria-label="Island history" data-i18n-attr="aria-label:history.label" hidden>
         <div class="history-toolbar">

@@ -130,3 +130,17 @@ test("a phone fills its height with the map and keeps the language menu", async 
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("Save image downloads a PNG of the map with a footer", async () => {
+  const {page, errors} = await open("/");
+  await page.click("#coach-dismiss");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.click("#save-image")]);
+  assert.match(download.suggestedFilename(), /^kotoba-islands-bunpro(-\d{4}-\d{2}-\d{2})?\.png$/);
+  const bytes = await readFile(await download.path());
+  assert.equal(bytes.subarray(1, 4).toString(), "PNG");
+  const ocean = await page.locator("#ocean").boundingBox();
+  assert.equal(bytes.readUInt32BE(16), Math.round(ocean.width));
+  assert.equal(bytes.readUInt32BE(20), Math.round(ocean.height + 34));
+  assert.deepEqual(errors, []);
+  await page.close();
+});

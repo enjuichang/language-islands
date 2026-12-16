@@ -4,6 +4,8 @@ import {bindHistorySlider} from "./history-slider.js";
 import {historyCalendar,calendarTicks} from "./history-calendar.js";
 import {studyHistory} from "./history-events.js";
 import {sample, reference, levels, topics} from "./reference.js";
+import {readAtlas} from "./atlas-format.js";
+import {mapImage, globeSea} from "./save-image.js";
 import {readShareState, writeShareState, wordId, findWord} from "./share-state.js";
 import {key, fold, placed, searchable, datesFor, atDate, prepare, preview, parseTable, toCsv, undoBatch} from "./collection.js";
 import {density, islands, coastChanges, reachesFootprint, cell, width as gridWidth, scale} from "./terrain.js";
@@ -1384,6 +1386,25 @@ document.addEventListener("pointerdown",event=>{
   if (!event.target.closest(".map-search")) closeMapSearch(false);
 });
 
+// Save the map as it is on screen, with the collection, word count and date in a footer.
+$("save-image").onclick=async()=>{
+  const control=$("save-image");
+  control.disabled=true;
+  try {
+    renderProjection();renderMarks();
+    const name=$("collection").selectedOptions[0]?.textContent ?? "";
+    const surfaceLayer=tilted?{canvas:$("relief"),filter:getComputedStyle($("relief")).filter}:$("terrain");
+    const blob=await mapImage({ocean:$("ocean"),canvases:[surfaceLayer,$("word-ink")],background:tilted?globeSea:undefined,
+      labels:$("ocean").querySelectorAll("#marks .place,#word-labels > *"),pins:$("marks").querySelectorAll(".pin"),
+      footer:{left:t("image.footer",{collection:name}),right:t("totals.words",{n:active.length})+" · "+historyDate(date)}});
+    const url=URL.createObjectURL(blob),link=element("a");
+    link.href=url;link.download="kotoba-islands-"+collection+(date?"-"+date:"")+".png";link.click();
+    setTimeout(()=>URL.revokeObjectURL(url),1000);
+  } catch {
+    $("notice").textContent=t("notice.imageFailed");
+  } finally {control.disabled=false;}
+};
+
 // Hear the word: a Japanese system voice reads the kana. Hidden when the browser has none.
 const speech=typeof speechSynthesis==="object"?speechSynthesis:null;
 const japaneseVoice=()=>speech?.getVoices().find(voice=>/^ja([-_]|$)/i.test(voice.lang))??null;
@@ -1432,9 +1453,8 @@ async function start() {
     try {
       const response=await fetch(new URL(url,siteRoot),{cache:"no-cache"});
       if (!response.ok) continue;
-      const stored=await response.json();
-      if (stored.version!==1 || !Array.isArray(stored.words) || !Array.isArray(stored.topics) ||
-          stored.words.some(w=>!placed(w) || !w.source_item_id)) continue;
+      const stored=readAtlas(await response.json());
+      if (!stored || stored.words.some(w=>!placed(w) || !w.source_item_id)) continue;
       atlases.set("bunpro",stored);
       const option=new Option("","bunpro");
       option.dataset.i18n=url==="local/bunpro.json"?"collection.myBunpro":"collection.ericBunpro";

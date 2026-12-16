@@ -322,5 +322,11 @@ export default {
   "coach.try": "次に試す",
   "coach.more": "地図についてもっと見る",
   "coach.dismiss": "わかった",
-  "notes.speak": "{word}を聞く"
+  "notes.speak": "{word}を聞く",
+
+  "controls.saveImage": "地図を画像で保存",
+  "image.footer": "ことば諸島 · {collection}",
+  "notice.imageFailed": "このブラウザでは地図の画像を保存できませんでした。",
+  "meta.ogLocale": "ja_JP",
+  "meta.imageAlt": "日本語の語彙が六つの意味の大陸に集まった島々の海図。"
 };

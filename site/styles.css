@@ -353,3 +353,4 @@ main:has(#atlas:not([hidden])){min-height:0;flex:1;display:flex;flex-direction:c
  .mast-inner nav{gap:8px}.mast-inner nav button{font-size:.78rem;padding-inline:.1rem}
  .map-search{border-left:0;padding-left:0;flex-basis:100%}.map-search input{width:100%}
 }
+.map-controls svg{display:block;width:18px;height:18px;margin:auto}

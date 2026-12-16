@@ -1,5 +1,6 @@
 import {readFile, rename, writeFile} from "node:fs/promises";
 import {fileURLToPath} from "node:url";
+import {compactAtlas} from "../site/atlas-format.js";
 
 // Publish only the fields used by the map. Raw Bunpro responses and account
 // metadata stay local even if the import format later gains additional fields.
@@ -34,6 +35,7 @@ const words = source.words.map(w => {
 const topics = source.topics.map(t => ({ja: text(t.ja), en: text(t.en), zh: text(t.zh)}));
 const target = new URL("site/bunpro-atlas.json", root);
 const temporary = fileURLToPath(target) + "." + process.pid + ".tmp";
-await writeFile(temporary, JSON.stringify({version: 1, topics, words}) + "\n", {flag: "wx"});
+// Stored compactly: rounded coordinates and [id, distance] neighbor pairs. See site/atlas-format.js.
+await writeFile(temporary, JSON.stringify(compactAtlas({version: 1, topics, words})) + "\n", {flag: "wx"});
 await rename(temporary, target);
 console.log("Exported " + words.length + " vocabulary entries for the public atlas.");
