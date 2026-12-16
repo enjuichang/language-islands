@@ -196,6 +196,8 @@ function setCollection(type, latest=true, nextGeography=null, remember=true) {
   replay=continuingHistory?{scope:null,returnDate:continuingHistory.returnDate,timer:0}:null;
   const same=collection===type;
   compare.surface=null;
+  if (recording) recording.cancelled=true;
+  if (!replay) compare.date=null;
   if (!same) {
     sessionWaterlines.set(collection,waterline);
     waterline=sessionWaterlines.get(type)??defaultWaterline(type);
@@ -966,7 +968,9 @@ $("history-compare").onchange=event=>{
 const canRecord=typeof MediaRecorder==="function" && typeof HTMLCanvasElement.prototype.captureStream==="function";
 $("history-record").hidden=!canRecord;
 let recording=null;
-const nextPaint=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+// Animation frames stop in a hidden tab, so a frame wait gives up after a moment.
+const nextPaint=()=>Promise.race([new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))),
+  new Promise(resolve=>setTimeout(resolve,250))]);
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function recordHistory() {
   if (recording) {recording.cancelled=true;return;}
@@ -989,7 +993,7 @@ async function recordHistory() {
     showHistoryDate(0);await nextPaint();
     drawMap(canvas,{...mapLayers(),scale});
     recorder.start();
-    for (let i=0;i<list.length && !session.cancelled && replay;i++) {
+    for (let i=0;i<list.length && !session.cancelled && replay && view==="atlas";i++) {
       if (i) {showHistoryDate(i);await nextPaint();}
       control.textContent=t("history.recording",{n:i+1,total:list.length});
       // Each date is held for a beat, redrawn so the stream keeps producing frames.
@@ -997,6 +1001,8 @@ async function recordHistory() {
       for (let held=0;held<hold && !session.cancelled;held+=150) {drawMap(canvas,{...mapLayers(),scale});await sleep(150);}
     }
     recorder.stop();await stopped;
+    // Leaving History or the atlas mid-recording cancels it; a cut-short video is not saved.
+    if (!replay || view!=="atlas") session.cancelled=true;
     if (!session.cancelled && chunks.length) {
       const mime=recorder.mimeType || type || "video/webm";
       const url=URL.createObjectURL(new Blob(chunks,{type:mime})),link=element("a");
@@ -1131,7 +1137,7 @@ $("whole-history").onclick=()=>{pauseReplay();replay.scope=null;chart.reset();re
 document.addEventListener("visibilitychange",()=>{if (document.hidden) pauseReplay();});
 
 function go(next, push=true) {
-  if (next!=="atlas") pauseReplay();
+  if (next!=="atlas") {pauseReplay();if (recording) recording.cancelled=true;}
   view=next;
   $("atlas").hidden=next!=="atlas";$("index-view").hidden=next!=="index";
   $("settings-view").hidden=next!=="settings";

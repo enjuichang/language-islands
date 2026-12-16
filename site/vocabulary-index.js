@@ -1,7 +1,9 @@
 // The Vocabulary page: search four languages and scripts, filter by JLPT level, open a word.
 import {$, element, button, language} from "./dom.js";
 import {t, formatNumber, glossOrder} from "./i18n.js";
-import {fold, searchable} from "./collection.js";
+import {fold, key, searchable} from "./collection.js";
+
+const identity=word=>word.source_item_id ?? key(word);
 
 export function bindVocabularyIndex(app) {
   const {indexRows,rows,openRecord,glossLanguage,tagged,reviewReason,levelName}=app;
@@ -11,7 +13,9 @@ export function bindVocabularyIndex(app) {
     // A focus, such as the weak words on one island, narrows the list until it is cleared.
     $("index-focus").hidden=!focus;
     if (focus) $("index-focus-label").textContent=focus.label;
-    const results=(focus?focus.words:indexRows()).filter(w=>(searchable(w,query) || w.aliases?.some(alias=>fold(alias).includes(fold(query)))) && (!level || level===w.jlpt));
+    // The focus keeps ids, so it follows the current layout when the date or geography changes.
+    const shown=focus?indexRows().filter(word=>focus.ids.has(identity(word))):indexRows();
+    const results=shown.filter(w=>(searchable(w,query) || w.aliases?.some(alias=>fold(alias).includes(fold(query)))) && (!level || level===w.jlpt));
     $("result-count").textContent=t("index.count",{shown:formatNumber(results.length),n:indexRows().length});
     const list=$("word-list");list.replaceChildren();
     for (const word of results.slice(0,limit)) {
@@ -28,5 +32,8 @@ export function bindVocabularyIndex(app) {
   }
   $("query").oninput=$("level-filter").onchange=renderIndex;
   $("index-focus-clear").onclick=()=>{focus=null;limit=80;renderIndex();$("query").focus();};
-  return {render:renderIndex, reset(){limit=80;focus=null;}, focus(words,label){focus={words,label};limit=80;}};
+  return {render:renderIndex, reset(){limit=80;focus=null;}, focus(words,label){
+    focus={ids:new Set(words.map(identity)),label};limit=80;
+    $("query").value="";$("level-filter").value="";
+  }};
 }
