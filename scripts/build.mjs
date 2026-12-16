@@ -9,13 +9,15 @@ import {moduleGraph} from "./module-graph.mjs";
 // Only browser assets may be published. Stage a fresh directory on each build.
 const root = fileURLToPath(new URL("../", import.meta.url));
 // --out writes somewhere other than dist/, which the tests use to build into a temporary folder.
+const marker = ".kotoba-build";
 const {values:options} = parseArgs({options:{out:{type:"string"}}});
 const out = options.out ? resolve(options.out) : join(root, "dist");
-// The build replaces out wholesale, so refuse anything that could hold other files.
+// Each build carries a marker file. The build replaces out wholesale, so refuse anything that could hold other files.
 if (options.out) {
   const existing = await readdir(out).catch(error => {if (error.code==="ENOENT") return null; throw error;});
-  if (existing?.length && !existing.includes(".nojekyll")) throw Error("--out must be a new folder or an earlier build: "+out);
+  if (existing?.length && !existing.includes(marker)) throw Error("--out must be a new folder or an earlier build: "+out);
   if ((root+sep).startsWith(out+sep)) throw Error("--out must not contain the repository: "+out);
+  await mkdir(dirname(out),{recursive:true});
 }
 const stage = await mkdtemp(join(options.out ? dirname(out) : root, ".build-"));
 try {
@@ -58,6 +60,7 @@ try {
   // The custom domain is set in the repository's Pages settings. The file keeps it on record.
   await copyFile(join(root,"CNAME"),join(stage,"CNAME"));
   await writeFile(join(stage,".nojekyll"),"");
+  await writeFile(join(stage,marker),"Built by scripts/build.mjs. The next build replaces this folder.\n");
   await mkdir(out, {recursive:true});
   await rm(out, {recursive:true});
   await rename(stage,out);

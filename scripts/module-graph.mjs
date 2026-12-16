@@ -9,9 +9,12 @@ const patterns=[
   /\bimport\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g,
   /new URL\(\s*["'](\.{1,2}\/[^"']+\.m?js)["']\s*,\s*import\.meta\.url\s*\)/g,
 ];
+// Block comments and whole-line comments are dropped first, so a commented-out import
+// is not published. Specifiers must be plain string literals, not template literals.
 export function relativeImports(source) {
+  const code=source.replace(/\/\*[\s\S]*?\*\//g,"").replace(/^[ \t]*\/\/.*$/gm,"");
   const found=new Set();
-  for (const pattern of patterns) for (const [,specifier] of source.matchAll(pattern)) found.add(specifier);
+  for (const pattern of patterns) for (const [,specifier] of code.matchAll(pattern)) found.add(specifier);
   return [...found];
 }
 // Every module reachable from the entries, as paths relative to root with forward slashes.

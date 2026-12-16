@@ -13,7 +13,8 @@ const run = promisify(execFile);
 
 test("relative imports, re-exports, dynamic imports and workers are found", () => {
   const source = 'import a from "./a.js";\nimport "./side.js";\nexport {b} from "../b.js";\n' +
-    'const c = await import("./c.js");\nnew Worker(new URL("./w.js", import.meta.url));\nimport x from "pkg";';
+    'const c = await import("./c.js");\nnew Worker(new URL("./w.js", import.meta.url));\nimport x from "pkg";\n' +
+    '// import {old} from "./old.js";\n/* import "./gone.js"; */';
   assert.deepEqual(relativeImports(source).sort(), ["../b.js", "./a.js", "./c.js", "./side.js", "./w.js"]);
 });
 
@@ -43,12 +44,16 @@ test("every relative import in the built site resolves to a published file", asy
   }
 });
 
-test("the build refuses an output folder that holds other files", async () => {
+test("the build refuses an output folder that holds other files, even another Pages site", async () => {
   const folder = await mkdtemp(join(tmpdir(), "kotoba-guard-"));
   try {
     await writeFile(join(folder, "keep.txt"), "mine");
+    await writeFile(join(folder, ".nojekyll"), "");
     await assert.rejects(run(process.execPath, [join(root, "scripts/build.mjs"), "--out", folder]), /--out must be/);
     assert.equal(await readFile(join(folder, "keep.txt"), "utf8"), "mine");
+    // A missing parent folder is created.
+    await run(process.execPath, [join(root, "scripts/build.mjs"), "--out", join(folder, "new/nested/dist")]);
+    await access(join(folder, "new/nested/dist/.kotoba-build"));
   } finally {
     await rm(folder, {recursive: true, force: true});
   }
