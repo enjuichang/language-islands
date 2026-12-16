@@ -5,7 +5,7 @@ import {historyCalendar,calendarTicks} from "./history-calendar.js";
 import {studyHistory} from "./history-events.js";
 import {sample, reference, levels, topics} from "./reference.js";
 import {readAtlas} from "./atlas-format.js";
-import {mapImage} from "./save-image.js";
+import {mapImage, globeSea} from "./save-image.js";
 import {readShareState, writeShareState, wordId, findWord} from "./share-state.js";
 import {key, fold, placed, searchable, datesFor, atDate, prepare, preview, parseTable, toCsv, undoBatch} from "./collection.js";
 import {density, islands, coastChanges, reachesFootprint, cell, width as gridWidth, scale} from "./terrain.js";
@@ -1393,7 +1393,8 @@ $("save-image").onclick=async()=>{
   try {
     renderProjection();renderMarks();
     const name=$("collection").selectedOptions[0]?.textContent ?? "";
-    const blob=await mapImage({ocean:$("ocean"),canvases:[tilted?$("relief"):$("terrain"),$("word-ink")],
+    const surfaceLayer=tilted?{canvas:$("relief"),filter:getComputedStyle($("relief")).filter}:$("terrain");
+    const blob=await mapImage({ocean:$("ocean"),canvases:[surfaceLayer,$("word-ink")],background:tilted?globeSea:undefined,
       labels:$("ocean").querySelectorAll("#marks .place,#word-labels > *"),pins:$("marks").querySelectorAll(".pin"),
       footer:{left:t("image.footer",{collection:name}),right:t("totals.words",{n:active.length})+" · "+historyDate(date)}});
     const url=URL.createObjectURL(blob),link=element("a");

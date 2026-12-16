@@ -61,7 +61,14 @@ function drawPin(ctx,node,origin) {
   }
 }
 
+// The dark sea behind the globe, as .ocean.relief-map draws it.
+export function globeSea(ctx,w,h) {
+  const sea=ctx.createRadialGradient(w*.49,h*.48,0,w*.49,h*.48,Math.hypot(w,h)/2);
+  for (const [stop,color] of [[0,"#24444d"],[.42,"#132d38"],[.79,"#0a1c28"],[1,"#081822"]]) sea.addColorStop(stop,color);
+  ctx.fillStyle=sea;ctx.fillRect(0,0,w,h);
+}
 // Returns a PNG blob. The image is at the screen's pixel density, capped at 2.
+// background is a color or a painter (ctx, width, height). Each canvas may carry a CSS filter.
 export async function mapImage({ocean,canvases,labels,pins,footer,background="#c6ddd4"}) {
   const origin=ocean.getBoundingClientRect(),scale=Math.min(2,window.devicePixelRatio||1);
   const footerHeight=Math.round(footer?34:0);
@@ -69,8 +76,13 @@ export async function mapImage({ocean,canvases,labels,pins,footer,background="#c
   canvas.width=Math.round(origin.width*scale);canvas.height=Math.round((origin.height+footerHeight)*scale);
   const ctx=canvas.getContext("2d");
   ctx.scale(scale,scale);
-  ctx.fillStyle=background;ctx.fillRect(0,0,origin.width,origin.height);
-  for (const layer of canvases) if (!layer.hidden && layer.width) ctx.drawImage(layer,0,0,origin.width,origin.height);
+  if (typeof background==="function") background(ctx,origin.width,origin.height);
+  else {ctx.fillStyle=background;ctx.fillRect(0,0,origin.width,origin.height);}
+  for (const entry of canvases) {
+    const {canvas:layer,filter="none"}=entry instanceof HTMLCanvasElement?{canvas:entry}:entry;
+    if (layer.hidden || !layer.width) continue;
+    ctx.save();ctx.filter=filter;ctx.drawImage(layer,0,0,origin.width,origin.height);ctx.restore();
+  }
   for (const pin of pins) if (pin.getClientRects().length) drawPin(ctx,pin,origin);
   for (const label of labels) {
     if (!label.getClientRects().length) continue;
