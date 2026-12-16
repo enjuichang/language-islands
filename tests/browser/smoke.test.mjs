@@ -1,0 +1,80 @@
+import test, {after, before} from "node:test";
+import assert from "node:assert/strict";
+import {execFile} from "node:child_process";
+import {createServer} from "node:http";
+import {mkdtemp, readFile, rm} from "node:fs/promises";
+import {tmpdir} from "node:os";
+import {extname, join, normalize, sep} from "node:path";
+import {promisify} from "node:util";
+import {fileURLToPath} from "node:url";
+import {chromium} from "playwright";
+
+// Loads the production build in Chromium, as GitHub Pages serves it, and walks the
+// main paths: each language folder, a word, every color mode and History.
+const root = fileURLToPath(new URL("../../", import.meta.url));
+const types = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json",
+  ".svg": "image/svg+xml", ".png": "image/png", ".csv": "text/csv", ".mjs": "text/javascript", ".webmanifest": "application/manifest+json"};
+let folder, server, browser, origin;
+
+before(async () => {
+  folder = await mkdtemp(join(tmpdir(), "kotoba-smoke-"));
+  const dist = join(folder, "dist");
+  await promisify(execFile)(process.execPath, [join(root, "scripts/build.mjs"), "--out", dist]);
+  server = createServer(async (req, res) => {
+    let path = normalize(join(dist, decodeURIComponent(new URL(req.url, "http://x").pathname)));
+    if (!path.startsWith(dist + sep) && path !== dist) return res.writeHead(403).end();
+    if (path.endsWith(sep)) path = join(path, "index.html");
+    try {
+      const bytes = await readFile(path);
+      res.writeHead(200, {"content-type": types[extname(path)] ?? "application/octet-stream"}).end(bytes);
+    } catch { res.writeHead(404).end(); }
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  origin = "http://127.0.0.1:" + server.address().port;
+  browser = await chromium.launch();
+});
+after(async () => {
+  await browser?.close();
+  server?.close();
+  if (folder) await rm(folder, {recursive: true, force: true});
+});
+
+async function open(path, viewport = {width: 1280, height: 800}) {
+  const page = await browser.newPage({viewport});
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  // The app asks for local/bunpro.json only on localhost, by design, and a 404 there is expected.
+  page.on("console", message => {
+    if (message.type() === "error" && !message.text().startsWith("Failed to load resource")) errors.push(message.text());
+  });
+  page.on("response", response => {
+    if (response.status() >= 400 && !response.url().endsWith("/local/bunpro.json")) errors.push(response.status() + " " + response.url());
+  });
+  await page.goto(origin + path);
+  await page.waitForFunction(() => [...document.querySelectorAll("#collection option")].some(o => o.value === "bunpro"));
+  await page.waitForFunction(() => document.querySelector("#marks")?.childElementCount > 0 || document.querySelector("#terrain")?.width > 0);
+  return {page, errors};
+}
+
+for (const [path, lang] of [["/", "en"], ["/ja/", "ja"], ["/zh-hant/", "zh-Hant"]]) {
+  test("the " + lang + " page selects a word, switches color modes and opens History without errors", async () => {
+    const {page, errors} = await open(path);
+    assert.equal(await page.getAttribute("html", "lang"), lang);
+    await page.click("#nav-words");
+    await page.fill("#query", "駅");
+    await page.locator(".word-row").first().click();
+    await page.waitForSelector("#inspector:not([hidden]) .headword");
+    assert.match(await page.textContent("#word-detail .headword"), /駅/);
+    for (const mode of ["proficiency", "jlpt", "terrain"]) {
+      await page.selectOption("#color-mode", mode);
+      assert.equal(await page.locator("#theme-key").isHidden(), mode === "terrain");
+    }
+    await page.click("#history-toggle");
+    await page.waitForSelector("#history-player:not([hidden])");
+    assert.equal(await page.getAttribute("#history-toggle", "aria-pressed"), "true");
+    await page.click("#relief-view");
+    await page.waitForSelector("#relief:not([hidden])");
+    assert.deepEqual(errors, []);
+    await page.close();
+  });
+}

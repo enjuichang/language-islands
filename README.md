@@ -12,6 +12,8 @@ npm test
 npm run build
 ```
 
+`npm test` runs the Node tests, including a build into a temporary folder that checks every published import resolves. Two more suites run in CI on every pull request: `npm run test:python` for the layout script (needs `numpy`, `scipy`, `onnxruntime` and `tokenizers`), and `npm run test:browser`, a Playwright smoke test of the built site (run `npm install` once). `npm run docs:images` redraws `docs/Density-Map.png` from the interactive study.
+
 Open [the local atlas](http://127.0.0.1:4173/). The static build lands in `dist/`. Everything in the atlas runs in the browser and the sample requires no credentials.
 
 ## Try the map
@@ -50,4 +52,4 @@ For the English dictionary context used by this local atlas, save the NLTK WordN
 
 ## Hosting
 
-The site uses GitHub Actions as its Pages source. A push to `main` runs the tests, builds the static atlas and deploys `dist/`. This release uses the default GitHub Pages address. The repository’s CNAME records the preferred hostname for a future custom-domain release. [Live atlas](https://enjuichang.github.io/language-islands/) · [Deployment workflow](.github/workflows/deploy-pages.yml)
+The site uses GitHub Actions as its Pages source. A push to `main` runs the tests, builds the static atlas and deploys `dist/`. The site is served at the custom domain in `CNAME`, and the default Pages address redirects there. [Live atlas](https://language-islands.ericenjuicha.ng/) · [Deployment workflow](.github/workflows/deploy-pages.yml)

@@ -1,16 +1,20 @@
 import {mkdir, copyFile, readFile, writeFile, mkdtemp, rename, rm} from "node:fs/promises";
 import {createHash} from "node:crypto";
 import {fileURLToPath} from "node:url";
-import {join} from "node:path";
+import {dirname, join, resolve} from "node:path";
+import {parseArgs} from "node:util";
 import {locales, localizeHtml} from "../site/i18n.js";
+import {moduleGraph} from "./module-graph.mjs";
 
 // Only browser assets may be published. Stage a fresh directory on each build.
 const root = fileURLToPath(new URL("../", import.meta.url));
-const out = join(root, "dist");
-const stage = await mkdtemp(join(root, ".build-"));
+// --out writes somewhere other than dist/, which the tests use to build into a temporary folder.
+const {values:options} = parseArgs({options:{out:{type:"string"}}});
+const out = options.out ? resolve(options.out) : join(root, "dist");
+const stage = await mkdtemp(join(options.out ? dirname(out) : root, ".build-"));
 try {
-  // Keep the entry module and all its relative imports on the same release.
-  const names=["styles.css","app.js","history-slider.js","history-calendar.js","history-events.js","history-worker.js","map.js","viewport.js","contours.js","bunpro-map.js","continents.js","proficiency.js","map-mode.js","orthography.js","relief.js","terrain.js","collection.js","reference.js","bunpro-fetch.js","bunpro-catalog.js","my-bunpro.js","i18n.js","locales/en.js","locales/zh-Hant.js","locales/ja.js"];
+  // Keep the entry module and every module it reaches, the worker included, on the same release.
+  const names=["styles.css",...await moduleGraph(join(root,"site"),["app.js"])];
   const digest=createHash("sha256");
   const assets=new Map();
   for (const name of names) {
@@ -19,8 +23,10 @@ try {
     assets.set(name,bytes);
   }
   const folder="assets/"+digest.digest("hex").slice(0,16);
-  await mkdir(join(stage,folder,"locales"),{recursive:true});
-  for (const [name,bytes] of assets) await writeFile(join(stage,folder,name),bytes);
+  for (const [name,bytes] of assets) {
+    await mkdir(dirname(join(stage,folder,name)),{recursive:true});
+    await writeFile(join(stage,folder,name),bytes);
+  }
   const html=(await readFile(join(root,"site","index.html"),"utf8")).replace('src="./app.js"','src="./'+folder+'/app.js"')
     .replace('href="./styles.css"','href="./'+folder+'/styles.css"');
   await writeFile(join(stage,"index.html"),html);
@@ -43,6 +49,7 @@ try {
   if (!exporter.includes(importLine)) throw Error("The exporter no longer imports the fetch module as expected.");
   await writeFile(join(stage,"bunpro-export.mjs"),exporter.replace(importLine,"// Inlined from site/bunpro-fetch.js.\n"+fetcher));
   await copyFile(join(root,"docs","Sample-Words.csv"),join(stage,"Sample-Words.csv"));
+  // The custom domain is set in the repository's Pages settings. The file keeps it on record.
   await copyFile(join(root,"CNAME"),join(stage,"CNAME"));
   await writeFile(join(stage,".nojekyll"),"");
   await mkdir(out, {recursive:true});
