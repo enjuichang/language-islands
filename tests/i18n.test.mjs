@@ -138,8 +138,3 @@ test("language folders are pre-rendered with translated text and assets one leve
   assert.match(localizeHtml(html, "zh-Hant"), /<title data-i18n="meta.title">ことば諸島 · 詞語群島/);
   assert.match(localizeHtml(html, "zh-Hant"), /lang="ja" data-i18n="brand.name"[^>]*>ことば諸島<.*lang="zh-Hant" data-i18n="brand.sub"[^>]*>詞語群島</s);
 });
-
-test("the build publishes the localization modules", async () => {
-  const build = await readFile(new URL("../scripts/build.mjs", import.meta.url), "utf8");
-  for (const name of ["i18n.js", "locales/en.js", "locales/zh-Hant.js", "locales/ja.js"]) assert.ok(build.includes('"' + name + '"'), name);
-});

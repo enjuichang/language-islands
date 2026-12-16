@@ -1,0 +1,35 @@
+name: Test Kotoba Islands
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  node:
+    name: Node tests and browser smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:browser
+  python:
+    name: Python layout tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      # The test mocks the E5 model and WordNet archive, so only the imported libraries are needed.
+      - run: pip install $(grep -E '^(numpy|scipy|onnxruntime|tokenizers)==' scripts/bunpro-requirements.txt)
+      - run: npm run test:python
