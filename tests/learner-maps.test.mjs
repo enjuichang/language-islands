@@ -143,7 +143,7 @@ test("WaniKani errors: a bad token, a rate limit that pauses and resumes, and an
   assert.deepEqual(waits, [1100, 3000, 1100]);
 });
 
-test("the page may connect to WaniKani and nowhere new besides", () => {
+test("the page may connect to WaniKani and to AnkiConnect on this computer, and nowhere new besides", () => {
   const policy = html.match(/connect-src ([^;]+);/)[1].split(" ");
-  assert.deepEqual(policy, ["'self'", "https://api.bunpro.jp", "https://api.wanikani.com"]);
+  assert.deepEqual(policy, ["'self'", "https://api.bunpro.jp", "https://api.wanikani.com", "http://127.0.0.1:8765"]);
 });
