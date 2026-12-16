@@ -47,11 +47,14 @@ export const deckQuery = deck => 'deck:"' + deck.replace(/[\\"*_]/g, c => "\\" +
 
 // Field text without HTML, sound tags or entities.
 const entities = {amp:"&", lt:"<", gt:">", quot:'"', apos:"'", nbsp:" "};
+// A numeric entity outside Unicode, or a lone surrogate, becomes a space rather than an error.
+function codePoint(name) {
+  const hex = name[1].toLowerCase() === "x", n = parseInt(name.slice(hex ? 2 : 1), hex ? 16 : 10);
+  return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : " ";
+}
 export function fieldText(value) {
   return String(value ?? "").replace(/\[sound:[^\]]*\]/g, " ").replace(/<br\s*\/?>|<\/(?:div|p|li)>/gi, " ").replace(/<[^>]*>/g, "")
-    .replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (match, name) => name[0] === "#" ?
-      String.fromCodePoint(parseInt(name[1].toLowerCase() === "x" ? name.slice(2) : name.slice(1), name[1].toLowerCase() === "x" ? 16 : 10) || 32) :
-      entities[name.toLowerCase()] ?? match)
+    .replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (match, name) => name[0] === "#" ? codePoint(name) : entities[name.toLowerCase()] ?? match)
     .replace(/\s+/g, " ").trim();
 }
 // Anki's Japanese furigana, such as 食[た]べる or 日本[にほん] 語[ご], gives a word and a reading.

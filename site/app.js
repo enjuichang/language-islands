@@ -1252,7 +1252,8 @@ function forgetMapState(type,preferences) {
 const fallbackCollection=()=>Object.keys(myMaps).find(type=>atlases.has(type)) ?? (atlases.has("bunpro")?"bunpro":personal.length?"personal":"sample");
 function myMapEvents(type) {
   return {atlas:()=>atlases.get("bunpro"),
-    onMap(map) {showMyMap(type,map);forgetMapState(type,false);setCollection(type);go("atlas");},
+    // Show the atlas first, so the camera fits the visible map rather than a hidden one.
+    onMap(map) {showMyMap(type,map);forgetMapState(type,false);go("atlas");setCollection(type);},
     onRemove() {
       atlases.delete(type);
       for (const option of [...$("collection").options]) if (option.value===type) option.remove();

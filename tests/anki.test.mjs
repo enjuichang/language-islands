@@ -7,6 +7,7 @@ import {ankiConnect, connectAnki, deckQuery, fieldText, splitFurigana, guessFiel
 test("field text drops HTML, sound tags and entities", () => {
   assert.equal(fieldText("<div>食べる</div><br>[sound:taberu.mp3]&nbsp;&amp;&#x41;&#66;"), "食べる &AB");
   assert.equal(fieldText(undefined), "");
+  assert.equal(fieldText("a &#x110000; &#99999999; &#xD800; b"), "a b");
 });
 
 test("Anki furigana gives the word and its reading", () => {
