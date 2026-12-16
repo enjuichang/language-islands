@@ -28,9 +28,23 @@ WaniKani's [API v2](https://docs.api.wanikani.com/) is official, and its documen
 
 ## Anki
 
-Anki has no web API. See the Anki section once it lands.
+Anki has no web API, and every deck is laid out differently. Eric chose to offer two ways in, both ending at the same field-mapping step:
+
+1. **Live, through [AnkiConnect](https://ankiweb.net/shared/info/2055492159).** The add-on serves Anki desktop's collection on `http://127.0.0.1:8765`. **Connect to Anki** calls `requestPermission`, which is open to any origin and makes Anki ask the visitor once whether to allow the site; Anki then adds the origin to the add-on's own allow list. If the add-on is set to require its API key, the site asks for it (memory only). Then `deckNames`, the visitor picks a deck, and a sample of `cardsInfo` lists its field names.
+   - Requests are `POST` with a `text/plain` body. AnkiConnect parses JSON from any body, and a simple request needs no CORS preflight. The CSP's `connect-src` adds exactly `http://127.0.0.1:8765`. Desktop Chrome, Edge and Firefox allow an HTTPS page to call loopback over HTTP (Chrome may ask for local-network permission once). Safari blocks it as mixed content, so the error message points Safari users at the export.
+   - **Build my map** runs `findCards` with `deck:"<name>" -is:new` (quotes, backslashes, `*` and `_` escaped), then `cardsInfo` and `getReviewsOfCards` in batches of 500.
+   - **One word per note.** A note's cards (recognition and recall, say) become one word at the most advanced card's stage. The first-study date is the earliest review of any of its cards, in the visitor's time zone, so History works.
+   - **Stages from the interval.** New cards are left out. Learning and relearning cards, and intervals under 7 days → Beginner; under 21 days (Anki's "young") → Adept; under 90 → Seasoned; under 180 → Expert; the rest → Master. Suspended cards keep their stage.
+   - **Refresh** reconnects and rebuilds from the same deck and fields, which are kept in `localStorage` (`kotoba-islands/anki-settings`; no secrets).
+2. **A "Notes in Plain Text" export**, dropped on the page. This works on any device and without add-ons. `#separator`, `#html`, `#columns` and the `#guid / notetype / deck / tags column` header lines are read; without headers, tab, semicolon or comma is sniffed. Quoted fields with separators and newlines are handled. The guid column, when present, becomes the word's ID. An export has no review history, so every word is Beginner with no date: Proficiency and History are flat until the visitor uses the live path.
+
+**Field mapping.** Word, Reading (optional) and Meaning (optional) selects, prefilled by name (`Expression`, `Vocab-Kanji`, `Front`, …; `Reading`, `Kana`, `Furigana`, …; `Meaning`, `English`, `Back`, …) or by column order, with a live preview of how the first card reads. Field text loses HTML, entities and `[sound:…]` tags. Anki's furigana syntax (`食[た]べる`, `日本[にほん] 語[ご]`) gives the word and its reading, so a single Japanese field is often enough.
+
+Modules: `site/anki-read.js` (pure: protocol, stages, furigana, export parsing) and `site/my-anki.js` (the Settings row).
 
 ## Checks
 
 - `tests/learner-maps.test.mjs`: snapshot validation drops unknown fields and rejects other services, bad stages and duplicates; matching by reading, suffix marks and homographs; merging two cards for one word; WaniKani stage and date folding; pagination with progress; the token only in the header and only to `api.wanikani.com`; a next page on another host refused before any request; 401, 429 and network errors; the CSP.
-- In a browser with the API mocked, a token builds **My WaniKani map**, the collection opens on it, a reload reopens it, the token is not in `localStorage` with Remember off, and **Remove my WaniKani data** falls back to the next collection.
+- `tests/anki.test.mjs`: HTML and entity stripping, furigana, field guesses, interval stages, deck-name escaping, one word per note with its earliest review, the AnkiConnect protocol (simple `POST`, version 6, optional key, only to 127.0.0.1:8765), permission and error messages, and exports with headers, quotes, guids and sniffed separators.
+- In a browser with AnkiConnect mocked, Connect lists the decks, prefills Front / Reading / Back with a preview, builds **My Anki map** with dates, and reopens it after a reload. A dropped export maps its columns, hides the deck choice and rebuilds the map; Remove falls back to the next collection.
+- In a browser with the WaniKani API mocked, a token builds **My WaniKani map**, the collection opens on it, a reload reopens it, the token is not in `localStorage` with Remember off, and **Remove my WaniKani data** falls back to the next collection.

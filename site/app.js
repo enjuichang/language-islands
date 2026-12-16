@@ -25,6 +25,7 @@ import {continentalWords,meaningNeighbors,surfaceDistance} from "./continents.js
 import {nearestMeanings} from "./bunpro-catalog.js";
 import {bindMyBunpro, loadSnapshot, mapFrom, summary} from "./my-bunpro.js";
 import {bindMyWaniKani, loadWaniKani, wanikaniMap} from "./my-wanikani.js";
+import {bindMyAnki, loadAnki, ankiMap} from "./my-anki.js";
 import {globeMesh, drawGlobe} from "./relief.js";
 import {readMapMode, openHistory, closeHistory, chooseColor, legendState} from "./map-mode.js";
 import {t, locale, locales, setLocale, onLocaleChange, chooseLocale, applyStatic, storageKey as localeKey, pageLanguage, pseudoLocale, formatNumber, formatFixed, formatPercent, formatDate, formatShortDay, glossOrder, placeSubtitle} from "./i18n.js";
@@ -93,8 +94,8 @@ let personal=[], storageAvailable=true;
 try { personal=readCollection(); }
 catch { storageAvailable=false; $("notice").textContent=t("notice.unreadable"); }
 // "bunpro" is Eric's published atlas. The "-mine" collections are a visitor's own maps, built in
-// this browser from their Bunpro or WaniKani words and placed on the same layout.
-const myMaps={"bunpro-mine":"collection.myBunproMap","wanikani-mine":"collection.myWaniKaniMap"};
+// this browser from their Bunpro, WaniKani or Anki words and placed on the same layout.
+const myMaps={"bunpro-mine":"collection.myBunproMap","wanikani-mine":"collection.myWaniKaniMap","anki-mine":"collection.myAnkiMap"};
 const isMine=type=>type in myMaps;
 const isBunpro=type=>type==="bunpro" || isMine(type);
 const atlases=new Map(), atlas=()=>atlases.get(collection);
@@ -1251,7 +1252,8 @@ function forgetMapState(type,preferences) {
 const fallbackCollection=()=>Object.keys(myMaps).find(type=>atlases.has(type)) ?? (atlases.has("bunpro")?"bunpro":personal.length?"personal":"sample");
 function myMapEvents(type) {
   return {atlas:()=>atlases.get("bunpro"),
-    onMap(map) {showMyMap(type,map);forgetMapState(type,false);setCollection(type);go("atlas");},
+    // Show the atlas first, so the camera fits the visible map rather than a hidden one.
+    onMap(map) {showMyMap(type,map);forgetMapState(type,false);go("atlas");setCollection(type);},
     onRemove() {
       atlases.delete(type);
       for (const option of [...$("collection").options]) if (option.value===type) option.remove();
@@ -1261,6 +1263,7 @@ function myMapEvents(type) {
 }
 const myBunpro=bindMyBunpro({$,...myMapEvents("bunpro-mine")});
 const myWaniKani=bindMyWaniKani({$,...myMapEvents("wanikani-mine")});
+const myAnki=bindMyAnki({$,...myMapEvents("anki-mine")});
 // Search on the map: words fly the camera to their field notes, and places open theirs.
 function flyTo(point,zoom=chart.zoom) {
   if (tilted) faceWorldPoint(point);
@@ -1350,7 +1353,8 @@ async function start() {
   themeMode=requested.themeMode;
   // A visitor's own maps, saved on this device, come first. The first one is the default.
   const saved=[["bunpro-mine",loadSnapshot,mapFrom,myBunpro,"notice.myBunproUnplaced"],
-    ["wanikani-mine",loadWaniKani,wanikaniMap,myWaniKani,"notice.myWaniKaniUnplaced"]];
+    ["wanikani-mine",loadWaniKani,wanikaniMap,myWaniKani,"notice.myWaniKaniUnplaced"],
+    ["anki-mine",loadAnki,ankiMap,myAnki,"notice.myAnkiUnplaced"]];
   for (const [type,load,build,binding,unplaced] of saved.reverse()) {
     const snapshot=await load();
     if (snapshot) {

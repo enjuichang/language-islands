@@ -303,6 +303,8 @@ main:has(#atlas:not([hidden])){min-height:0;flex:1;display:flex;flex-direction:c
 .my-bunpro .drop input{display:block;margin:.5rem auto 0;font-size:.8rem}
 #bunpro-progress:empty,.my-bunpro .progress:empty{display:none}
 .my-bunpro #bunpro-progress,.my-bunpro .progress{margin-top:.6rem}
+.my-bunpro .field-map{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.6rem;margin-top:.8rem}
+.my-bunpro .field-map label{display:grid;gap:.3rem}
 /* Language switcher */
 .mast-inner .brand{margin-right:auto}
 .brand small:empty{display:none}
