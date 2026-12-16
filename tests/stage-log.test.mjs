@@ -13,7 +13,7 @@ test("the log keeps one entry per change of stage, and a same-day import replace
 });
 
 test("a stage is known only from its first observation onward", () => {
-  const log = readLog({version: 1, words: {"7": [["2026-12-10", "adept"], ["2026-12-01", "beginner"], ["bad", "x"]]}});
+  const log = readLog({version: 1, words: {"7": [["2026-12-10", "adept"], ["2026-12-01", "beginner"]]}});
   assert.deepEqual(log.words["7"], [["2026-12-01", "beginner"], ["2026-12-10", "adept"]]);
   assert.equal(stageAt(log, 7, "2026-11-30"), null);
   assert.equal(stageAt(log, "7", "2026-12-05"), "beginner");
@@ -21,6 +21,7 @@ test("a stage is known only from its first observation onward", () => {
   assert.equal(stageAt(log, "8", "2027-01-01"), null);
   assert.throws(() => readLog({version: 2}), /unknown version/);
   assert.deepEqual(readLog(null), emptyLog());
+  assert.throws(() => readLog({version: 1, words: {"1": [["2026-12-01T00:00:00Z", "adept"]]}}), /can't read/);
   assert.equal(today(new Date("2026-12-16T23:59:00Z")), "2026-12-16");
 });
 

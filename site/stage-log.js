@@ -8,15 +8,15 @@
 export const emptyLog=()=>({version:1,words:{}});
 const day=/^\d{4}-\d{2}-\d{2}$/;
 
-// A log from a newer version is refused rather than replaced, so its history isn't lost.
+// A log this version can't fully read is refused rather than rewritten, so no history is lost.
 export function readLog(value) {
   if (value && typeof value==="object" && value.version!==undefined && value.version!==1) throw Error("The stage log has an unknown version ("+value.version+").");
   if (!value || value.version!==1 || typeof value.words!=="object" || Array.isArray(value.words)) return emptyLog();
   const words={};
   for (const [id,entries] of Object.entries(value.words)) {
-    if (!Array.isArray(entries)) continue;
-    const valid=entries.filter(entry=>Array.isArray(entry) && day.test(entry[0]) && typeof entry[1]==="string");
-    if (valid.length) words[id]=valid.sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
+    // An entry this version can't read stops here instead of being dropped on the next write.
+    if (!Array.isArray(entries) || !entries.every(entry=>Array.isArray(entry) && day.test(entry[0]) && typeof entry[1]==="string")) throw Error("The stage log has an entry it can't read, for word "+id+".");
+    if (entries.length) words[id]=[...entries].sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0);
   }
   return {version:1,words};
 }

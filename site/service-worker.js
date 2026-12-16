@@ -3,17 +3,20 @@
 const manifest=/* build */{version:"dev",precache:[]};
 const cacheName="kotoba-islands-"+manifest.version;
 
+// Precache bypasses the HTTP cache, so a page fetched right after a deploy can't point at
+// the previous asset folder. There is no skipWaiting: a new release waits until tabs on the
+// old one close, so they keep the hashed files they still load on demand.
 self.addEventListener("install",event=>{
-  event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(manifest.precache)).then(()=>self.skipWaiting()));
+  event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(manifest.precache.map(url=>new Request(url,{cache:"reload"})))));
 });
-// A new release removes the caches of earlier ones.
+// Once no tab uses an earlier release, its cache goes.
 self.addEventListener("activate",event=>{
   event.waitUntil(caches.keys()
     .then(names=>Promise.all(names.filter(name=>name.startsWith("kotoba-islands-") && name!==cacheName).map(name=>caches.delete(name))))
     .then(()=>self.clients.claim()));
 });
-// Hashed assets never change, so the cache answers first. Pages and data try the network
-// first so a new snapshot shows up, and fall back to the cache when offline.
+// Hashed assets never change, so the cache answers first. Everything else tries the network
+// first so a new snapshot shows up, and falls back to the cache when offline.
 self.addEventListener("fetch",event=>{
   const request=event.request,url=new URL(request.url);
   if (request.method!=="GET" || url.origin!==self.location.origin) return;
@@ -23,14 +26,17 @@ self.addEventListener("fetch",event=>{
     event.respondWith(caches.match(request).then(hit=>hit ?? fetch(request)));
     return;
   }
-  const page=request.mode==="navigate";
-  // Only public data is cached: local/ holds a private snapshot served on localhost.
-  if (!page && (!path.endsWith(".json") || path.startsWith("local/"))) return;
+  // local/ holds a private snapshot served on localhost; it never enters the cache.
+  if (path.startsWith("local/")) return;
+  const page=request.mode==="navigate",key=page?url.origin+url.pathname:request;
   event.respondWith(fetch(request).then(response=>{
-    if (response.ok) {const copy=response.clone();caches.open(cacheName).then(cache=>cache.put(page?url.origin+url.pathname:request,copy));}
+    if (response.ok && response.type==="basic") {
+      const copy=response.clone();
+      event.waitUntil(caches.open(cacheName).then(cache=>cache.put(key,copy)).catch(()=>{}));
+    }
     return response;
   }).catch(async()=>{
-    const hit=await caches.match(page?url.origin+url.pathname:request,{ignoreSearch:true});
+    const hit=await caches.match(key,{ignoreSearch:true});
     if (hit) return hit;
     // An address the cache hasn't seen opens its language folder, or the site root.
     if (page) return (await caches.match(new URL(url.pathname.replace(/[^/]*$/,""),url.origin).href)) ?? (await caches.match(scope.href)) ?? Response.error();
