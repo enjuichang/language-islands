@@ -375,11 +375,14 @@ function changeProjection(useRelief) {
     if (selectedIsland && selectedCell>=0) anchor={x:(selectedCell%gridWidth)/scale,y:Math.floor(selectedCell/gridWidth)/scale};
     else if (!selectedIsland && selected) anchor=selected;
   }
+  // The zoom Fit world gives counts as unzoomed, even when a tall screen fits the flat map above 1.
+  const fitted=Math.abs(zoom-chart.fitZoom())<.001;
   tilted=useRelief;
   const panned=Math.abs(center.x-7)>.00001 || Math.abs(center.y-4.5)>.00001;
-  if (tilted && anchor && (zoom>1 || panned)) {faceWorldPoint(anchor);globeOriented=true;}
+  if (tilted && anchor && (!fitted || panned)) {faceWorldPoint(anchor);globeOriented=true;}
   chart.setOrbit(tilted?rotateGlobe:null);
-  if (zoom>1 && anchor) chart.center(tilted?{x:7,y:4.5}:anchor,zoom);
+  if (fitted) chart.reset();
+  else if (anchor) chart.center(tilted?{x:7,y:4.5}:anchor,zoom);
   renderProjection();
   renderMarks();
 }
@@ -489,6 +492,8 @@ function syncShareUrl() {
   if (!shareDefaults) return;
   clearTimeout(shareTimer);
   shareTimer=setTimeout(()=>{
+    // The camera can only be read while the atlas is showing; other pages keep the last address.
+    if (view!=="atlas" || !$("ocean").clientWidth) return;
     const ocean=$("ocean"),flat=shownFrame && !tilted?worldPoint({x:ocean.clientWidth/2,y:ocean.clientHeight/2},shownFrame):null;
     const wordShown=!$("inspector").hidden && !selectedIsland && !selectedGroup && selected;
     // The globe's facing is its center. A flat map at Fit world, centered, is the default view.
@@ -1453,7 +1458,9 @@ async function start() {
   const opening=atlases.has("bunpro-mine")?"bunpro-mine":atlases.has("bunpro")?"bunpro":personal.length?"personal":"sample";
   // A shared link can name the collection, geography, date, word, zoom and projection.
   const shared=readShareState(location.search);
-  const atlasType=shared.atlas && (atlases.has(shared.atlas) || ["sample","personal"].includes(shared.atlas))?shared.atlas:opening;
+  // A personal collection lives on one device, so a link to someone else's opens the default map.
+  const available=type=>atlases.has(type) || type==="sample" || (type==="personal" && personal.length>0);
+  const atlasType=shared.atlas && available(shared.atlas)?shared.atlas:opening;
   setCollection(atlasType,true,shared.geography,false);
   const sharedDate=shared.date!==null && dates.includes(shared.date)?shared.date:null;
   if (requested.history) enterHistory(null,sharedDate??date);
