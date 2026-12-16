@@ -201,7 +201,7 @@ test("zoomed subtopics share label space with words and follow visible, level-ma
   assert.ok(wordPlates.every(w=>w.r<=topic.l || w.l>=topic.r || w.b<=topic.t || w.t>=topic.b));
 });
 
-test("the flat camera wraps drags and horizontal scrolling at every zoom, stops at the top and bottom border, preserves taps and resets with Fit world",t=>{
+test("the flat camera wraps drags and horizontal scrolling at every zoom, stops at the top and bottom border, preserves taps and fits the window height with Fit world",t=>{
   const controls=new Map(["fit","zoom-in","zoom-out"].map(id=>[id,{}]));
   const browser={
     document:{getElementById:id=>controls.get(id)},window:{devicePixelRatio:1},
@@ -216,6 +216,11 @@ test("the flat camera wraps drags and horizontal scrolling at every zoom, stops 
     getBoundingClientRect:()=>({left:0,top:0}),
     addEventListener(name,callback){handlers[name]=callback;},hasPointerCapture:()=>false,setPointerCapture(){}};
   const chart=camera(ocean,{});chart.reset();
+  // Fit world fills a portrait window's height; the zoom-out button still reaches the whole map.
+  const fitted=chart.frame;
+  assert.ok(Math.abs(fitted.zoom-700/384)<1e-9);
+  assert.equal(fitted.top,0);
+  chart.center({x:7,y:4.5},1);
   const start=chart.frame;
   assert.equal(start.top,(700-start.h)/2);
   const label={closest:selector=>selector.includes("button")?label:null};
@@ -259,7 +264,11 @@ test("the flat camera wraps drags and horizontal scrolling at every zoom, stops 
     assert.equal(chart.zoom,zoom);
   }
   controls.get("fit").onclick();
-  assert.deepEqual(chart.frame,start);
+  assert.deepEqual(chart.frame,fitted);
+  // A landscape window keeps the whole map at zoom 1.
+  ocean.clientWidth=900;ocean.clientHeight=600;
+  controls.get("fit").onclick();
+  assert.equal(chart.zoom,1);
 });
 
 test("the flat map's vertical center is clamped to its border or centered when the map is shorter than the window",()=>{

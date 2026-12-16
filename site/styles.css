@@ -319,5 +319,37 @@ main:has(#atlas:not([hidden])){min-height:0;flex:1;display:flex;flex-direction:c
 :is(h1,h2,h3,.brand,.instrument-title h2):is(:lang(ja),:lang(zh)){letter-spacing:normal}
 .ocean :is(.place,.continent-place) small:is(:lang(ja),:lang(zh)){font-style:normal}
 #history-player #history-milestones:lang(ja){width:116px}
-@media(max-width:440px){.mast-inner .language-switch{display:none}}
 .my-bunpro ol{margin:.5rem 0 0;padding-left:1.3rem;display:grid;gap:.25rem}
+/* Search on the map */
+.map-search{position:relative;border-left:1px solid var(--rule);padding-left:5px}
+.map-search input{width:11.5rem;border:1px solid transparent;border-radius:4px;background:transparent;font-size:.85rem;padding:.42rem .5rem}
+.map-search input:focus{background:#fff;border-color:var(--rule)}
+#map-search-results{position:absolute;top:calc(100% + 9px);left:0;width:min(22rem,calc(100vw - 40px));max-height:min(60dvh,24rem);overflow:auto;background:var(--card);border:1px solid #93a798;border-radius:6px;box-shadow:0 6px 18px #29483533;padding:4px;z-index:5}
+#map-search-results .empty{padding:.6rem;color:var(--muted);font-size:.85rem}
+.search-result{display:grid;grid-template-columns:auto 1fr;gap:0 .6rem;width:100%;text-align:left;border:0;border-radius:4px;padding:.45rem .6rem}
+.search-result strong{font:600 1.05rem var(--serif)}
+.search-result .reading,.search-result small{color:var(--muted);font-size:.8rem;align-self:center}
+.search-result .meaning,.search-result .kind{grid-column:1/-1;font-size:.8rem;color:var(--muted)}
+.search-result .kind{font:600 .66rem var(--mono);text-transform:uppercase;letter-spacing:.08em}
+.search-result:focus-visible{outline-offset:-2px}
+/* Hear the word */
+.speak{display:inline-flex;vertical-align:-.25em;padding:.2rem;border:0;border-radius:50%;color:var(--green)}
+.speak svg{width:1.15rem;height:1.15rem}
+/* First-visit note */
+.coach{position:absolute;left:20px;top:78px;width:min(19rem,calc(100% - 40px));background:var(--card);border:1px solid #93a798;border-radius:6px;box-shadow:0 4px 14px #29483530;padding:.85rem 1rem;font-size:.88rem;display:grid;gap:.45rem}
+.coach strong{font:1.02rem var(--serif)}
+.coach-try button{font-size:.8rem;padding:.25rem .55rem;margin-left:.2rem}
+.coach-actions{display:flex;justify-content:space-between;align-items:center;gap:.6rem}
+.coach-actions .edit-link{margin:0}
+.coach-actions .primary{padding:.4rem .9rem}
+.history-map .coach{display:none}
+@media(max-width:680px){.coach{left:10px;top:auto;bottom:62px}.map-search input{width:8.5rem}}
+/* Phones: the language menu becomes a globe that opens the same native menu. */
+@media(max-width:440px){
+ .mast-inner .language-switch{display:block;position:relative;width:30px;height:30px;flex:none;border:1px solid var(--rule);border-radius:50%;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%2356665c' stroke-width='1.4'%3E%3Ccircle cx='10' cy='10' r='7.5'/%3E%3Cpath d='M2.5 10h15M10 2.5c-2.6 2.3-2.6 12.7 0 15M10 2.5c2.6 2.3 2.6 12.7 0 15'/%3E%3C/svg%3E") center/18px no-repeat}
+ .mast-inner .language-switch select{position:absolute;inset:0;width:100%;height:100%;max-width:none;opacity:0;padding:0}
+ .mast-inner .language-switch:focus-within{outline:3px solid #a54b2e;outline-offset:2px}
+ .mast-inner nav{gap:8px}.mast-inner nav button{font-size:.78rem;padding-inline:.1rem}
+ .map-search{border-left:0;padding-left:0;flex-basis:100%}.map-search input{width:100%}
+}
