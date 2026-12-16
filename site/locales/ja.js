@@ -308,4 +308,19 @@ export default {
   "myBunpro.error.http": "Bunpro が HTTP {status} を返しました。キーと権限を確認してください。",
   "myBunpro.error.unreadable": "Bunpro から読み取れない応答が返されました。",
   "myBunpro.error.generic": "問題が発生しました。",
+
+  "search.label": "地図で探す",
+  "search.placeholder": "単語や地名を探す",
+  "search.results": "検索結果",
+  "search.none": "一致する学習済みの単語や地名はありません。",
+  "search.kind.continent": "大陸",
+  "search.kind.subtopic": "サブトピック",
+  "search.kind.island": "島",
+  "search.kind.spelling": "表記のグループ",
+  "coach.title": "地図の読み方",
+  "coach.body": "拡大するとトピック、さらに拡大すると単語が見えます。単語を選ぶと読み・意味・近い単語が表示されます。",
+  "coach.try": "次に試す",
+  "coach.more": "地図についてもっと見る",
+  "coach.dismiss": "わかった",
+  "notes.speak": "{word}を聞く"
 };

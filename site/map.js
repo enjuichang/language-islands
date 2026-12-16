@@ -282,7 +282,14 @@ export function camera(ocean, plane, onViewChange = ()=>{}) {
     center({x:centerX+14*(x-ocean.clientWidth/2)*offset/w,
       y:centerY+9*(y-ocean.clientHeight/2)*offset/h},next);
   }
-  function reset() { center({x:7,y:4.5},1); }
+  // On a tall, narrow screen the flat map fills the height instead of the width,
+  // and horizontal wrapping supplies the rest. The globe always fits whole.
+  function fillZoom() {
+    measure();
+    if (orbit || !h || ocean.clientHeight<h*1.15) return 1;
+    return Math.min(maximum,ocean.clientHeight/h);
+  }
+  function reset() { center({x:7,y:4.5},fillZoom()); }
   document.getElementById("zoom-in").onclick=()=>scaleBy(1.4);
   document.getElementById("zoom-out").onclick=()=>scaleBy(1/1.4);
   document.getElementById("fit").onclick=reset;

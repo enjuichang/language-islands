@@ -36,6 +36,8 @@
         <label><span class="sr" data-i18n="mode.label">Map color</span><select id="color-mode"><option value="terrain" data-i18n="mode.terrain">Terrain</option><option value="proficiency" data-i18n="mode.proficiency">Proficiency</option><option value="jlpt" data-i18n="mode.jlpt">JLPT difficulty</option></select></label>
         <div class="dimensions"><button id="history-toggle" type="button" aria-pressed="false" title="Show the study history timeline" data-i18n="mode.history" data-i18n-attr="title:history.toggle">History</button></div>
         <div class="dimensions" role="group" aria-label="Terrain view" data-i18n-attr="aria-label:projection.label"><button id="flat-view" aria-pressed="true" title="Flat map" data-i18n="projection.flat" data-i18n-attr="title:projection.flat.title">Flat</button><button id="relief-view" aria-pressed="false" title="3D globe" data-i18n="projection.globe" data-i18n-attr="title:projection.globe.title">Globe</button></div>
+        <div class="map-search" role="search"><label><span class="sr" data-i18n="search.label">Find on the map</span><input id="map-search" type="search" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-controls="map-search-results" aria-expanded="false" placeholder="Find a word or place" data-i18n-attr="placeholder:search.placeholder"></label>
+          <div id="map-search-results" aria-label="Search results" data-i18n-attr="aria-label:search.results" hidden></div></div>
       </div>
       <div class="compass map-furniture" aria-hidden="true"><span data-i18n="compass.north">N</span><i></i></div>
       <div class="map-controls map-furniture"><button id="zoom-in" aria-label="Zoom in" data-i18n-attr="aria-label:controls.zoomIn">+</button><button id="zoom-out" aria-label="Zoom out" data-i18n-attr="aria-label:controls.zoomOut">−</button><button id="fit" aria-label="Fit world" title="Fit world" data-i18n-attr="aria-label:controls.fit;title:controls.fit">⛶</button><button id="turn-left" aria-label="Rotate left" title="Rotate left" data-i18n-attr="aria-label:controls.rotateLeft;title:controls.rotateLeft" hidden>↶</button><button id="turn-right" aria-label="Rotate right" title="Rotate right" data-i18n-attr="aria-label:controls.rotateRight;title:controls.rotateRight" hidden>↷</button></div>
@@ -63,6 +65,12 @@
       <aside id="inspector" class="inspector map-furniture" aria-label="Field notes" data-i18n-attr="aria-label:notes.title" hidden>
         <div class="strip"><h2 data-i18n="notes.title">Field notes</h2><button id="close-notes" aria-label="Close field notes" data-i18n-attr="aria-label:notes.close">×</button></div>
         <div id="word-detail"></div>
+      </aside>
+      <aside id="coach" class="coach map-furniture" aria-labelledby="coach-title" hidden>
+        <strong id="coach-title" data-i18n="coach.title">Reading the atlas</strong>
+        <p data-i18n="coach.body">Zoom in to see topics, then words. Select a word for its reading, meanings and nearest neighbors.</p>
+        <p class="coach-try"><span data-i18n="coach.try">Then try</span> <button id="coach-proficiency" type="button" data-i18n="mode.proficiency">Proficiency</button> <button id="coach-history" type="button" data-i18n="mode.history">History</button></p>
+        <div class="coach-actions"><button id="coach-guide" type="button" class="edit-link" data-i18n="coach.more">More about the map</button><button id="coach-dismiss" type="button" class="primary" data-i18n="coach.dismiss">Got it</button></div>
       </aside>
       <div id="empty-map" hidden><strong data-i18n="empty.title">Your atlas starts here</strong><p data-i18n="empty.body">Add a studied word to place your first marker.</p><button id="empty-add" data-i18n="empty.add">Add word</button></div>
     </div>

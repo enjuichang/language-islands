@@ -78,3 +78,52 @@ for (const [path, lang] of [["/", "en"], ["/ja/", "ja"], ["/zh-hant/", "zh-Hant"
     await page.close();
   });
 }
+
+test("map search flies to a word, the address restores it, and a Japanese voice adds a speaker", async () => {
+  const {page, errors} = await open("/");
+  await page.click("#coach-dismiss");
+  await page.fill("#map-search", "station");
+  await page.keyboard.press("Enter");
+  await page.waitForSelector("#inspector:not([hidden]) .headword");
+  await page.selectOption("#color-mode", "jlpt");
+  await page.waitForFunction(() => /word=/.test(location.search) && /color=jlpt/.test(location.search));
+  const shared = page.url();
+  const headword = await page.textContent("#word-detail .headword");
+  const next = await browser.newPage({viewport: {width: 1280, height: 800}});
+  // Headless Chromium has no voices, so offer one Japanese voice.
+  await next.addInitScript(() => {
+    const voice = {lang: "ja-JP", name: "Test voice", default: true, localService: true, voiceURI: "test"};
+    speechSynthesis.getVoices = () => [voice];
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    speechSynthesis.speak = utterance => { window.spoken = utterance; };
+  });
+  await next.goto(shared);
+  await next.waitForSelector("#inspector:not([hidden]) .headword");
+  assert.equal(await next.textContent("#word-detail .headword"), headword);
+  assert.equal(await next.inputValue("#color-mode"), "jlpt");
+  assert.equal(await next.locator("#coach").isHidden(), true);
+  await next.click("#word-detail .speak");
+  assert.deepEqual(await next.evaluate(() => ({text: window.spoken.text, lang: window.spoken.lang})), {text: "えき", lang: "ja-JP"});
+  await next.close();
+  // Places are found by any of their names.
+  await page.fill("#map-search", "Home");
+  await page.locator(".search-result", {hasText: "住まい"}).first().click();
+  await page.waitForSelector("#inspector:not([hidden])");
+  assert.match(await page.textContent("#word-detail"), /住まい/);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("a phone fills its height with the map and keeps the language menu", async () => {
+  const {page, errors} = await open("/", {width: 390, height: 844});
+  const plane = await page.locator("#plane").boundingBox();
+  const ocean = await page.locator("#ocean").boundingBox();
+  assert.ok(plane.height >= ocean.height - 1, plane.height + " < " + ocean.height);
+  assert.equal(await page.locator(".mast-inner .language-switch").isVisible(), true);
+  await page.selectOption("#language", "ja");
+  await page.waitForFunction(() => document.documentElement.lang === "ja");
+  await page.click("#coach-dismiss");
+  assert.equal(await page.evaluate(() => localStorage.getItem("kotoba-islands/coach/v1")), "seen");
+  assert.deepEqual(errors, []);
+  await page.close();
+});

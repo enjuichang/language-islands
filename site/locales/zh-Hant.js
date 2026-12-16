@@ -308,4 +308,19 @@ export default {
   "myBunpro.error.http": "Bunpro 回傳了 HTTP {status}。請檢查金鑰與權限。",
   "myBunpro.error.unreadable": "Bunpro 回傳了無法讀取的回應。",
   "myBunpro.error.generic": "發生錯誤。",
+
+  "search.label": "在地圖上尋找",
+  "search.placeholder": "尋找單字或地名",
+  "search.results": "搜尋結果",
+  "search.none": "沒有符合的已學單字或地名。",
+  "search.kind.continent": "大陸",
+  "search.kind.subtopic": "子主題",
+  "search.kind.island": "島嶼",
+  "search.kind.spelling": "字形群組",
+  "coach.title": "如何閱讀地圖",
+  "coach.body": "放大可看到主題，再放大可看到單字。選取單字即可查看讀音、意思與最接近的單字。",
+  "coach.try": "接著試試",
+  "coach.more": "深入了解地圖",
+  "coach.dismiss": "知道了",
+  "notes.speak": "聆聽{word}"
 };

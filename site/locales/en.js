@@ -308,4 +308,19 @@ export default {
   "myBunpro.error.http": "Bunpro returned HTTP {status}. Check the key and its permissions.",
   "myBunpro.error.unreadable": "Bunpro returned an unreadable response.",
   "myBunpro.error.generic": "Something went wrong.",
+
+  "search.label": "Find on the map",
+  "search.placeholder": "Find a word or place",
+  "search.results": "Search results",
+  "search.none": "No studied word or place matches.",
+  "search.kind.continent": "Continent",
+  "search.kind.subtopic": "Subtopic",
+  "search.kind.island": "Island",
+  "search.kind.spelling": "Spelling group",
+  "coach.title": "Reading the atlas",
+  "coach.body": "Zoom in to see topics, then words. Select a word for its reading, meanings and nearest neighbors.",
+  "coach.try": "Then try",
+  "coach.more": "More about the map",
+  "coach.dismiss": "Got it",
+  "notes.speak": "Hear {word}"
 };

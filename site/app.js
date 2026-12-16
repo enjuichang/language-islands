@@ -4,6 +4,7 @@ import {bindHistorySlider} from "./history-slider.js";
 import {historyCalendar,calendarTicks} from "./history-calendar.js";
 import {studyHistory} from "./history-events.js";
 import {sample, reference, levels, topics} from "./reference.js";
+import {readShareState, writeShareState, wordId, findWord} from "./share-state.js";
 import {key, fold, placed, searchable, datesFor, atDate, prepare, preview, parseTable, toCsv, undoBatch} from "./collection.js";
 import {density, islands, coastChanges, reachesFootprint, cell, width as gridWidth, scale} from "./terrain.js";
 import {paint, chartTerrain, position, camera} from "./map.js";
@@ -193,7 +194,7 @@ function loadSpelling(rows) {
   catch {$("notice").textContent=t("notice.spelling");}
   return layout.words;
 }
-function setCollection(type, latest=true, nextGeography=null) {
+function setCollection(type, latest=true, nextGeography=null, remember=true) {
   const continuingHistory=nextGeography!==null?replay:null;
   pauseReplay();
   replay=continuingHistory?{scope:null,returnDate:continuingHistory.returnDate,timer:0}:null;
@@ -211,7 +212,7 @@ function setCollection(type, latest=true, nextGeography=null) {
   } catch { /* Use the collection default. */ }
   geography=nextGeography??preference??(same?geography:isBunpro(type)?"continents":"islands");
   if (!["islands","continents",spellingVersion].includes(geography)) geography="islands";
-  if (nextGeography) try {localStorage.setItem(prefKey,geography);} catch { /* Selection is local to this session. */ }
+  if (nextGeography && remember) try {localStorage.setItem(prefKey,geography);} catch { /* Selection is local to this session. */ }
   continental=geography==="continents";orthographic=geography===spellingVersion;
   if (!same || nextGeography) globeOriented=false;
   collection=type; $("collection").value=type;
@@ -479,6 +480,23 @@ function renderMarks() {
     position(pin,point.x,point.y);marks.append(pin);
   }
   renderZoomLabels();
+  syncShareUrl();
+}
+// The address follows the view, so a reload or a shared link opens the same place.
+// replaceState is throttled by browsers, so camera moves settle before it is written.
+let shareTimer=0,shareDefaults=null;
+function syncShareUrl() {
+  if (!shareDefaults) return;
+  clearTimeout(shareTimer);
+  shareTimer=setTimeout(()=>{
+    const ocean=$("ocean"),center=shownFrame && !tilted?worldPoint({x:ocean.clientWidth/2,y:ocean.clientHeight/2},shownFrame):null;
+    const wordShown=!$("inspector").hidden && !selectedIsland && !selectedGroup && selected;
+    const search=writeShareState(location.search,{atlas:collection,geography,color:themeMode,history:Boolean(replay),
+      date:date===dates.at(-1)?null:date,word:wordShown?wordId(selected):null,zoom:chart.zoom,
+      center:center && {x:wrapWorldX(center.x),y:center.y},globe:tilted},
+      {atlas:shareDefaults.atlas,geography:isBunpro(collection)?"continents":"islands"});
+    if (search!==location.search) history.replaceState(history.state,"",location.pathname+search+location.hash);
+  },300);
 }
 const measureContext=document.createElement("canvas").getContext("2d");
 // Label collision boxes use the font stack of the language being measured.
@@ -661,7 +679,9 @@ function renderDetail() {
     gloss.append(language(element("dt",t(field==="en"?"gloss.en":"gloss.zh")),locale==="en" && field==="zh_Hant"?"zh-Hant":""),
       tagged(element("dd",missing?word.en:word[field]),lang));
   }
-  host.append(head,language(element("h3",word.word,"headword"),"ja"),language(element("p",word.reading,"kana"),"ja"),gloss);
+  const reading=language(element("p",word.reading,"kana"),"ja"),speak=speakButton(word);
+  if (speak) reading.append(" ",speak);
+  host.append(head,language(element("h3",word.word,"headword"),"ja"),reading,gloss);
   if (isBunpro(collection)) {
     const stage=stageName(word) ?? t("stage.unavailable");
     host.append(element("p",t("notes.bunproMeta",{stage,studied:word.studied_on?t("notes.firstStudied",{date:formatDate(word.studied_on)}):t("history.startingCollection")}),"bunpro-meta"));
@@ -1230,7 +1250,7 @@ $("export").onclick=()=>{
 document.addEventListener("keydown",e=>{
   if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey || $("modal").open || e.target.closest("input,select,textarea,[contenteditable]")) return;
   if (e.key.toLowerCase()==="a") {e.preventDefault();wordForm();}
-  if (e.key==="/") {e.preventDefault();go("index");$("query").focus();}
+  if (e.key==="/") {e.preventDefault();if (view==="atlas") $("map-search").focus();else {go("index");$("query").focus();}}
   if (e.key==="Escape" && view==="atlas" && !$("inspector").hidden) closeNotes();
 });
 window.addEventListener("storage",e=>{
@@ -1263,6 +1283,138 @@ const myBunpro=bindMyBunpro({$,atlas:()=>atlases.get("bunpro"),
     spellingCaches.delete("bunpro-mine");sessionWaterlines.delete("bunpro-mine");
     if (collection==="bunpro-mine") setCollection(atlases.has("bunpro")?"bunpro":personal.length?"personal":"sample");
   }});
+// Search on the map: words fly the camera to their field notes, and places open theirs.
+function flyTo(point,zoom=chart.zoom) {
+  if (tilted) faceWorldPoint(point);
+  chart.center(tilted?{x:7,y:4.5}:point,Math.max(1,zoom));
+  renderProjection();
+}
+function rank(fields,query) {
+  let best=3;
+  for (const value of fields) {
+    const text=fold(value);
+    if (!text || !text.includes(query)) continue;
+    best=Math.min(best,text===query?0:text.startsWith(query)?1:2);
+  }
+  return best;
+}
+function mapMatches(raw) {
+  const query=fold(raw.trim());
+  if (!query) return [];
+  const words=[];
+  for (const word of rows()) {
+    if (word.status!=="studied" || !placed(word)) continue;
+    const score=rank([word.word,word.reading,word.en,word.zh_Hant,...(word.aliases??[])],query);
+    if (score<3) words.push({score,word});
+  }
+  words.sort((a,b)=>a.score-b.score || a.word.word.length-b.word.word.length);
+  const places=[],seen=new Set();
+  const addPlace=(place,kind,open)=>{
+    const score=rank([place.ja,place.en,place.zh],query);
+    if (score<3 && !seen.has(place.ja+"|"+kind)) {seen.add(place.ja+"|"+kind);places.push({score,place,kind,open});}
+  };
+  if (continental) for (const continent of new Set(active.map(w=>w.continent).filter(Boolean))) {
+    addPlace(continent,"continent",()=>{flyTo(continent,1);selectContinent(continent);});
+  }
+  if (orthographic) for (const region of regions) addPlace(region,"spelling",()=>exploreSpelling(region.id,region));
+  else for (const group of subtopics) if (group.anchors?.length) addPlace(group,"subtopic",()=>selectSubtopic(group));
+  if (!continental && !orthographic) for (const place of isBunpro(collection)?regions:visibleTopics) {
+    addPlace(place,"island",()=>{flyTo(place,Math.max(chart.zoom,wordDetailZoom));selectIsland(land.ids[cell(place)],cell(place));});
+  }
+  places.sort((a,b)=>a.score-b.score);
+  return [...places.slice(0,3),...words.slice(0,8)];
+}
+const placeKinds={continent:"search.kind.continent",subtopic:"search.kind.subtopic",island:"search.kind.island",spelling:"search.kind.spelling"};
+function renderMapSearch() {
+  const input=$("map-search"),host=$("map-search-results");
+  const matches=mapMatches(input.value);
+  host.replaceChildren();
+  const open=Boolean(input.value.trim());
+  host.hidden=!open;input.setAttribute("aria-expanded",String(open));
+  if (!open) return;
+  if (!matches.length) {host.append(element("p",t("search.none"),"empty"));return;}
+  for (const match of matches) {
+    const choice=button("",()=>{
+      closeMapSearch();
+      if (match.word) openRecord(match.word);else match.open();
+      $("close-notes").focus();
+    },"search-result");
+    if (match.word) {
+      const lead=leadGloss(match.word);
+      choice.append(language(element("strong",match.word.word),"ja"),language(element("span",match.word.reading,"reading"),"ja"),tagged(element("span",lead.text,"meaning"),lead.lang));
+    } else {
+      const sub=subtitle(match.place,match.kind==="spelling"?"ja":undefined);
+      choice.append(language(element("strong",match.place.ja),"ja"));
+      if (sub) choice.append(sub);
+      choice.append(element("span",t(placeKinds[match.kind]),"kind"));
+    }
+    host.append(choice);
+  }
+}
+function closeMapSearch(clear=true) {
+  if (clear) $("map-search").value="";
+  $("map-search-results").hidden=true;$("map-search").setAttribute("aria-expanded","false");
+}
+$("map-search").addEventListener("input",renderMapSearch);
+$("map-search").addEventListener("keydown",event=>{
+  const first=$("map-search-results").querySelector("button");
+  if (event.key==="Enter" && first) {event.preventDefault();first.click();}
+  else if (event.key==="ArrowDown" && first) {event.preventDefault();first.focus();}
+  else if (event.key==="Escape") {event.stopPropagation();closeMapSearch();$("ocean").focus();}
+});
+$("map-search-results").addEventListener("keydown",event=>{
+  const choices=[...$("map-search-results").querySelectorAll("button")],index=choices.indexOf(document.activeElement);
+  if (event.key==="ArrowDown" || event.key==="ArrowUp") {
+    event.preventDefault();
+    const next=index+(event.key==="ArrowDown"?1:-1);
+    (next<0?$("map-search"):choices[Math.min(next,choices.length-1)]).focus();
+  } else if (event.key==="Escape") {event.stopPropagation();closeMapSearch(false);$("map-search").focus();}
+});
+document.addEventListener("pointerdown",event=>{
+  if (!event.target.closest(".map-search")) closeMapSearch(false);
+});
+
+// Hear the word: a Japanese system voice reads the kana. Hidden when the browser has none.
+const speech=typeof speechSynthesis==="object"?speechSynthesis:null;
+const japaneseVoice=()=>speech?.getVoices().find(voice=>/^ja([-_]|$)/i.test(voice.lang))??null;
+speech?.addEventListener?.("voiceschanged",()=>{if (!$("inspector").hidden && selected && !selectedIsland && !selectedGroup) renderDetail();});
+function speakButton(word) {
+  const voice=japaneseVoice();
+  if (!voice) return null;
+  const control=button("",()=>{
+    speech.cancel();
+    const utterance=new SpeechSynthesisUtterance(word.reading || word.word);
+    utterance.voice=voice;utterance.lang=voice.lang;utterance.rate=.9;
+    speech.speak(utterance);
+  },"speak");
+  control.setAttribute("aria-label",t("notes.speak",{word:word.word}));
+  control.title=control.getAttribute("aria-label");
+  control.append(speakerIcon.cloneNode(true));
+  return control;
+}
+const speakerIcon=document.createElementNS("http://www.w3.org/2000/svg","svg");
+speakerIcon.setAttribute("viewBox","0 0 20 20");speakerIcon.setAttribute("aria-hidden","true");
+speakerIcon.innerHTML='<path d="M3 7.5h3l4-3.5v12l-4-3.5H3z" fill="currentColor"/><path d="M13 7a4 4 0 0 1 0 6M15.2 4.8a7 7 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>';
+
+// First visit: a short note on how to read the map, dismissed for good once read.
+const coachKey="kotoba-islands/coach/v1";
+function dismissCoach() {
+  $("coach").hidden=true;
+  try {localStorage.setItem(coachKey,"seen");} catch { /* Shown again next visit. */ }
+  renderZoomLabels();
+}
+function showCoach() {
+  let seen=false;
+  try {seen=localStorage.getItem(coachKey)==="seen";} catch { /* Show it. */ }
+  $("coach").hidden=seen;
+}
+$("coach-dismiss").onclick=()=>{dismissCoach();$("ocean").focus();};
+$("coach-guide").onclick=()=>{dismissCoach();$("guide").click();};
+$("coach-proficiency").onclick=()=>{
+  dismissCoach();$("color-mode").value="proficiency";$("color-mode").dispatchEvent(new Event("change"));$("color-mode").focus();
+};
+$("coach-history").onclick=()=>{dismissCoach();if (!replay) $("history-toggle").click();$("history-scrub").focus();};
+
 async function start() {
   const urls=["bunpro-atlas.json"];
   if (["127.0.0.1","localhost"].includes(location.hostname)) urls.unshift("local/bunpro.json");
@@ -1293,8 +1445,32 @@ async function start() {
     } catch { $("notice").textContent=t("notice.myBunproUnplaced"); }
   }
   myBunpro.ready(Boolean(snapshot),atlases.has("bunpro-mine")?t("myBunpro.savedHere",{summary:summary(atlases.get("bunpro-mine"))}):"");
-  setCollection(atlases.has("bunpro-mine")?"bunpro-mine":atlases.has("bunpro")?"bunpro":personal.length?"personal":"sample");
-  if (requested.history) enterHistory(null,date);
+  const opening=atlases.has("bunpro-mine")?"bunpro-mine":atlases.has("bunpro")?"bunpro":personal.length?"personal":"sample";
+  // A shared link can name the collection, geography, date, word, zoom and projection.
+  const shared=readShareState(location.search);
+  const atlasType=shared.atlas && (atlases.has(shared.atlas) || ["sample","personal"].includes(shared.atlas))?shared.atlas:opening;
+  setCollection(atlasType,true,shared.geography,false);
+  const sharedDate=shared.date!==null && dates.includes(shared.date)?shared.date:null;
+  if (requested.history) enterHistory(null,sharedDate??date);
+  else if (sharedDate!==null) {date=sharedDate;refreshField();}
   route();
+  restoreView(shared);
+  if (!shared.word) showCoach();
+  shareDefaults={atlas:opening};
+  syncShareUrl();
+}
+function restoreView(shared) {
+  if (shared.globe) changeProjection(true);
+  const word=findWord(rows(),shared.word);
+  if (word && word.status==="studied" && placed(word) && view==="atlas") {
+    openRecord(word);
+    if (shared.zoom) {
+      chart.center(tilted?{x:7,y:4.5}:selected,shared.zoom);
+      renderProjection();renderMarks();
+    }
+  } else if (shared.zoom) {
+    chart.center(tilted?{x:7,y:4.5}:shared.center??{x:7,y:4.5},shared.zoom);
+    renderProjection();renderMarks();
+  }
 }
 start();
