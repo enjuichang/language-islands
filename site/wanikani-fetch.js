@@ -66,7 +66,9 @@ export function localDay(timestamp, timeZone) {
 
 const clean = value => typeof value === "string" ? value.trim() : "";
 export function wanikaniRow(subject, assignment, timeZone) {
-  const data = subject?.data ?? {};
+  // A subject can be missing if WaniKani changed it between the two reads. Skip that one word.
+  if (!subject) return null;
+  const data = subject.data ?? {};
   const word = clean(data.characters);
   const meanings = (data.meanings ?? []).filter(m => m?.accepted_answer !== false)
     .sort((a, b) => Number(Boolean(b.primary)) - Number(Boolean(a.primary))).map(m => clean(m.meaning)).filter(Boolean);

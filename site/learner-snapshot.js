@@ -36,23 +36,29 @@ export function matchKey(value, reading = false) {
 }
 
 export function headwordIndex(catalog) {
-  const pairs = new Map(), words = new Map(), aliases = new Map();
+  const pairs = new Map(), words = new Map(), aliases = new Map(), readings = new Map();
   const add = (map, key, id) => { if (key) map.set(key, [...(map.get(key) ?? []), id]); };
   for (const [id, item] of catalog.items) {
     const word = matchKey(item.word);
+    readings.set(id, matchKey(item.reading, true));
     add(pairs, word + "|" + matchKey(item.reading || item.word, true), id);
     add(words, word, id);
     for (const alias of item.aliases ?? []) add(aliases, matchKey(alias), id);
   }
-  return {pairs, words, aliases};
+  return {pairs, words, aliases, readings};
 }
 
 // The catalog ID for a word: headword and reading first, then a headword or alternate
-// spelling that names exactly one catalog item. Homographs with no reading stay unplaced.
+// spelling that names exactly one catalog item. That fallback applies only when the readings
+// agree or one side has none, so 一日 (ついたち) is never placed on 一日 (いちにち). Anything else stays unplaced.
 export function catalogMatch(word, index) {
-  const head = matchKey(word.word), reading = matchKey(word.reading || word.word, true);
-  const unique = ids => ids?.length === 1 ? ids[0] : null;
-  return unique(index.pairs.get(head + "|" + reading)) ?? unique(index.words.get(head)) ?? unique(index.aliases.get(head));
+  const head = matchKey(word.word), reading = matchKey(word.reading, true);
+  const exact = index.pairs.get(head + "|" + (reading || matchKey(word.word, true)));
+  if (exact?.length === 1) return exact[0];
+  if (exact?.length > 1) return null;
+  const agrees = id => !reading || !index.readings.get(id) || index.readings.get(id) === reading;
+  const unique = ids => ids?.length === 1 && agrees(ids[0]) ? ids[0] : null;
+  return unique(index.words.get(head)) ?? unique(index.aliases.get(head));
 }
 
 const later = (a, b) => stages.indexOf(a) >= stages.indexOf(b) ? a : b;

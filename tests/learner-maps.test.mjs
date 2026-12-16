@@ -39,6 +39,12 @@ test("headwords match by spelling and reading, ignore katakana readings and suff
   assert.equal(catalogMatch({word:sample.word, reading:sample.reading}, index), sample.source_item_id);
   assert.equal(catalogMatch({word:"〜" + sample.word, reading:""}, index), sample.source_item_id);
   assert.equal(catalogMatch({word:"存在しない語彙", reading:"そんざいしない"}, index), null);
+  // A unique spelling with a different reading is a different word, such as 一日 (ついたち) and 一日 (いちにち).
+  assert.equal(catalogMatch({word:sample.word, reading:"ぬぬぬ"}, index), null);
+  const small = headwordIndex({items:new Map([["1", {word:"下さい", reading:"ください", aliases:["ください"]}], ["2", {word:"スキー", reading:""}]])});
+  assert.equal(catalogMatch({word:"ください", reading:"ください"}, small), "1");
+  assert.equal(catalogMatch({word:"ください", reading:"くだ"}, small), null);
+  assert.equal(catalogMatch({word:"スキー", reading:"すきー"}, small), "2");
   // Two catalog items with one spelling need the reading to decide.
   const homograph = [...counts].find(([, n]) => n > 1)?.[0];
   if (homograph) {
@@ -75,6 +81,7 @@ test("WaniKani stages fold onto the five map stages and dates use the visitor's 
   const kana = wanikaniRow({id:9, object:"kana_vocabulary", data:{characters:"ある", meanings:[{meaning:"to be", primary:true, accepted_answer:true}]}},
     {data:{srs_stage:9, started_at:"2025-05-05T12:00:00Z"}}, "UTC");
   assert.deepEqual(kana, {source_item_id:"wk:9", word:"ある", reading:"ある", en:"to be", srs_stage:"master", studied_on:"2025-05-05"});
+  assert.equal(wanikaniRow(undefined, {data:{srs_stage:5}}, "UTC"), null);
 });
 
 // A fake api.wanikani.com with two pages of assignments, so pagination and the token's destination are both checked.
