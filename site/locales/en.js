@@ -322,5 +322,11 @@ export default {
   "coach.try": "Then try",
   "coach.more": "More about the map",
   "coach.dismiss": "Got it",
-  "notes.speak": "Hear {word}"
+  "notes.speak": "Hear {word}",
+
+  "controls.saveImage": "Save map image",
+  "image.footer": "Kotoba Islands · {collection}",
+  "notice.imageFailed": "The map image could not be saved in this browser.",
+  "meta.ogLocale": "en_US",
+  "meta.imageAlt": "A sea chart of Japanese vocabulary islands, grouped into six semantic continents."
 };

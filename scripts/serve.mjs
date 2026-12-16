@@ -6,7 +6,7 @@ import {bunproBase} from "../site/bunpro-fetch.js";
 import {localeFromPath, localizeHtml} from "../site/i18n.js";
 
 const root = fileURLToPath(new URL("../site/", import.meta.url));
-const mime = {".html":"text/html", ".js":"application/javascript", ".css":"text/css", ".svg":"image/svg+xml", ".csv":"text/csv", ".json":"application/json"};
+const mime = {".html":"text/html", ".js":"application/javascript", ".css":"text/css", ".svg":"image/svg+xml", ".png":"image/png", ".csv":"text/csv", ".json":"application/json"};
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, "http://localhost");

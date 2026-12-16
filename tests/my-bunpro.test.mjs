@@ -8,9 +8,10 @@ import {fileURLToPath} from "node:url";
 import {readSnapshot, catalogFromAtlas, catalogFromCompact, normalize, nearestMeanings, snapshotChanges} from "../site/bunpro-catalog.js";
 import {BunproRateLimit, fetchVocabulary, paced, retryDelay} from "../site/bunpro-fetch.js";
 import {compactCatalog} from "../scripts/export-catalog.mjs";
+import {readAtlas} from "../site/atlas-format.js";
 import {snapshotFile} from "../scripts/bunpro-export.mjs";
 
-const atlas = JSON.parse(await readFile(new URL("../site/bunpro-atlas.json", import.meta.url), "utf8"));
+const atlas = readAtlas(JSON.parse(await readFile(new URL("../site/bunpro-atlas.json", import.meta.url), "utf8")));
 const root = fileURLToPath(new URL("../", import.meta.url));
 const mine = (id, stage="adept", studied_on="2025-09-01", extra={}) => ({source_item_id:String(id), word:"語", reading:"ご", en:"word", jlpt:"N5", srs_stage:stage, studied_on, ...extra});
 

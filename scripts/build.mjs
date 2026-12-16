@@ -35,8 +35,11 @@ try {
     await mkdir(dirname(join(stage,folder,name)),{recursive:true});
     await writeFile(join(stage,folder,name),bytes);
   }
+  // Link previews need an absolute image address, on the custom domain the site is served from.
+  const domain=(await readFile(join(root,"CNAME"),"utf8")).trim();
   const html=(await readFile(join(root,"site","index.html"),"utf8")).replace('src="./app.js"','src="./'+folder+'/app.js"')
-    .replace('href="./styles.css"','href="./'+folder+'/styles.css"');
+    .replace('href="./styles.css"','href="./'+folder+'/styles.css"')
+    .replace('content="./og-image.png"','content="https://'+domain+'/og-image.png"');
   await writeFile(join(stage,"index.html"),html);
   // Each language folder gets a pre-rendered copy that points at the same hashed assets.
   for (const {code,path} of locales.filter(l=>l.path)) {
@@ -44,6 +47,7 @@ try {
     await writeFile(join(stage,path,"index.html"),localizeHtml(html,code));
   }
   await copyFile(join(root,"site","seal.svg"),join(stage,"seal.svg"));
+  await copyFile(join(root,"site","og-image.png"),join(stage,"og-image.png"));
   await copyFile(join(root,"site","bunpro-atlas.json"),join(stage,"bunpro-atlas.json"));
   // The whole-vocabulary layout for visitors' maps, once it has been fitted and exported.
   for (const name of ["bunpro-catalog.json","bunpro-catalog-neighbors.json"]) {

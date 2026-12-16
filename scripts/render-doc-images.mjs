@@ -1,11 +1,16 @@
 import {chromium} from "playwright";
+import {spawn} from "node:child_process";
+import {once} from "node:events";
 import {fileURLToPath} from "node:url";
 
-// Renders docs/Density-Map.png from the interactive study: the Start step and the
-// 駅そば step side by side at waterline 1.80, so the Rail–Meals bridge shows.
-// Run with `npm run docs:images` after changing the study's palette or data.
+// Renders two images. Run with `npm run docs:images` after changing the palette or data.
+// - docs/Density-Map.png from the interactive study: the Start step and the 駅そば step
+//   side by side at waterline 1.80, so the Rail–Meals bridge shows.
+// - site/og-image.png, the 1200×630 link preview: the published atlas at Fit world.
 const docs = new URL("../docs/", import.meta.url);
 const browser = await chromium.launch();
+const server = spawn(process.execPath, [fileURLToPath(new URL("serve.mjs", import.meta.url))],
+  {env: {...process.env, PORT: "0"}, stdio: ["ignore", "pipe", "inherit"]});
 try {
   const page = await browser.newPage({viewport: {width: 1440, height: 900}, deviceScaleFactor: 1});
   await page.goto(new URL("Density-Study.html", docs).href);
@@ -25,6 +30,22 @@ try {
       `<figure><img src="data:image/png;base64,${p.image}"><figcaption>${p.caption}</figcaption></figure>`).join("")}</main>`);
   await sheet.locator("main").screenshot({path: fileURLToPath(new URL("Density-Map.png", docs))});
   console.log("Wrote docs/Density-Map.png");
+
+  const [line] = await once(server.stdout, "data");
+  const address = /http:\/\/\S+/.exec(String(line))[0];
+  const preview = await browser.newPage({viewport: {width: 1200, height: 630}, deviceScaleFactor: 1});
+  // The public snapshot, with the first-visit note dismissed and the map controls hidden.
+  await preview.route("**/local/bunpro.json", route => route.fulfill({status: 404}));
+  await preview.addInitScript(() => localStorage.setItem("kotoba-islands/coach/v1", "seen"));
+  await preview.goto(address);
+  await preview.waitForFunction(() => document.querySelector("#collection").value === "bunpro" && document.querySelectorAll("#marks .place").length > 0);
+  await preview.evaluate(() => {
+    for (const node of document.querySelectorAll(".map-furniture,.skip,#notice,nav,.language-switch")) node.style.setProperty("display", "none", "important");
+  });
+  await preview.waitForTimeout(400);
+  await preview.screenshot({path: fileURLToPath(new URL("../site/og-image.png", import.meta.url))});
+  console.log("Wrote site/og-image.png");
 } finally {
+  server.kill();
   await browser.close();
 }

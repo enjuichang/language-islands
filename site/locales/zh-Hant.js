@@ -322,5 +322,11 @@ export default {
   "coach.try": "接著試試",
   "coach.more": "深入了解地圖",
   "coach.dismiss": "知道了",
-  "notes.speak": "聆聽{word}"
+  "notes.speak": "聆聽{word}",
+
+  "controls.saveImage": "將地圖存為圖片",
+  "image.footer": "詞語群島 · {collection}",
+  "notice.imageFailed": "無法在此瀏覽器儲存地圖圖片。",
+  "meta.ogLocale": "zh_TW",
+  "meta.imageAlt": "日語詞彙群島的海圖，依語意分為六個大陸。"
 };
