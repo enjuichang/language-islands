@@ -180,3 +180,26 @@ test("History compares an earlier date beside the current one and records the re
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test("the built site installs a service worker and opens offline", async () => {
+  const context = await browser.newContext({viewport: {width: 1280, height: 800}});
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto(origin + "/ja/");
+  assert.equal(await page.getAttribute('link[rel="manifest"]', "href"), "../manifest.webmanifest");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForFunction(async () => (await caches.keys()).some(name => name.startsWith("kotoba-islands-")));
+  await page.waitForFunction(async () => {
+    const cache = await caches.open((await caches.keys()).find(name => name.startsWith("kotoba-islands-")));
+    return Boolean(await cache.match(new URL("/bunpro-atlas.json", location.origin).href));
+  });
+  await context.setOffline(true);
+  await page.reload();
+  await page.waitForFunction(() => [...document.querySelectorAll("#collection option")].some(o => o.value === "bunpro"));
+  assert.equal(await page.getAttribute("html", "lang"), "ja");
+  await page.goto(origin + "/?atlas=sample");
+  await page.waitForSelector("#ocean");
+  assert.deepEqual(errors, []);
+  await context.close();
+});

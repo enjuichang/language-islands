@@ -39,7 +39,9 @@ try {
   const domain=(await readFile(join(root,"CNAME"),"utf8")).trim();
   const html=(await readFile(join(root,"site","index.html"),"utf8")).replace('src="./app.js"','src="./'+folder+'/app.js"')
     .replace('href="./styles.css"','href="./'+folder+'/styles.css"')
-    .replace('content="./og-image.png"','content="https://'+domain+'/og-image.png"');
+    .replace('content="./og-image.png"','content="https://'+domain+'/og-image.png"')
+    // Only the build is installable: the dev server has no service worker.
+    .replace('<link rel="icon" href="./seal.svg">','<link rel="icon" href="./seal.svg">\n  <link rel="manifest" href="./manifest.webmanifest">');
   await writeFile(join(stage,"index.html"),html);
   // Each language folder gets a pre-rendered copy that points at the same hashed assets.
   for (const {code,path} of locales.filter(l=>l.path)) {
@@ -48,6 +50,21 @@ try {
   }
   await copyFile(join(root,"site","seal.svg"),join(stage,"seal.svg"));
   await copyFile(join(root,"site","og-image.png"),join(stage,"og-image.png"));
+  for (const icon of ["icon-192.png","icon-512.png"]) await copyFile(join(root,"site",icon),join(stage,icon));
+  // Installable and offline: a manifest, and a service worker that precaches this release.
+  await writeFile(join(stage,"manifest.webmanifest"),JSON.stringify({
+    name:"Kotoba Islands · ことば諸島",short_name:"Kotoba Islands",description:"A personal atlas of Japanese vocabulary islands.",
+    start_url:"./",scope:"./",display:"standalone",background_color:"#f9f8f1",theme_color:"#f9f8f1",
+    icons:[{src:"./icon-192.png",sizes:"192x192",type:"image/png"},{src:"./icon-512.png",sizes:"512x512",type:"image/png"},
+      {src:"./seal.svg",sizes:"any",type:"image/svg+xml"}],
+  },null,2)+"\n");
+  const precache=["./",...locales.filter(l=>l.path).map(l=>"./"+l.path),...names.map(name=>"./"+folder+"/"+name),
+    "./bunpro-atlas.json","./seal.svg","./icon-192.png","./manifest.webmanifest"];
+  const worker=await readFile(join(root,"site","service-worker.js"),"utf8");
+  const placeholder='/* build */{version:"dev",precache:[]}';
+  if (!worker.includes(placeholder)) throw Error("site/service-worker.js no longer has the build placeholder.");
+  const atlasHash=createHash("sha256").update(await readFile(join(root,"site","bunpro-atlas.json"))).digest("hex").slice(0,8);
+  await writeFile(join(stage,"sw.js"),worker.replace(placeholder,JSON.stringify({version:folder.slice(7)+"-"+atlasHash,precache})));
   await copyFile(join(root,"site","bunpro-atlas.json"),join(stage,"bunpro-atlas.json"));
   // The whole-vocabulary layout for visitors' maps, once it has been fitted and exported.
   for (const name of ["bunpro-catalog.json","bunpro-catalog-neighbors.json"]) {
