@@ -13,6 +13,20 @@ export const terraces=[.07,.20,.40,.66,.87,1.09,1.33,1.75,2.60,4.0];
 const seaLevels=[-1.3,-.86,-.53,-.27];
 const rgb=color=>"rgb("+color.join(",")+")";
 const palette=terrainColors.map(rgb);
+// The night sea chart: navy water, muted land and a pale coastline. Same order as terrainColors.
+const dayColors=terrainColors.map(color=>[...color]);
+const nightColors=[
+  [20,38,50],[25,45,58],[31,53,67],[38,62,76],[48,75,88],
+  [176,192,170],[126,117,90],[106,111,82],[95,107,80],[85,102,78],
+  [76,96,75],[66,89,71],[58,81,66],[50,73,61],
+  [62,79,68],[78,86,74],[96,97,85],
+];
+// Switches the shared palette in place, so the flat map and the globe both follow it.
+// Charts and globe meshes built before the switch must be rebuilt.
+export function setNight(on) {
+  (on?nightColors:dayColors).forEach((color,i)=>{terrainColors[i]=[...color];palette[i]=rgb(color);});
+}
+export const seaColor=()=>palette[0];
 
 function bandPath(field,level,columns,offset) {
   const path=new Path2D();

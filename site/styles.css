@@ -378,3 +378,30 @@ main:has(#atlas:not([hidden])){min-height:0;flex:1;display:flex;flex-direction:c
 #history-compare{max-width:9.5rem}
 @media(max-width:680px){#history-compare{max-width:5.5rem}#history-record{display:none}}
 .history-map .compare-divider{bottom:calc(var(--history-player-height,100px) + 12px)}
+/* Night sea chart: follows the system's dark mode. The canvas palette switches in map.js. */
+@media (prefers-color-scheme: dark){
+ :root{color-scheme:dark;--paper:#0f1c23;--card:#15252d;--ink:#ece5cf;--muted:#a7b2a6;--rule:#33474d;--green:#8cc0a4;--rust:#e08a6c;--soft:#1f323a}
+ .primary,.dimensions button[aria-pressed=true]{color:#0f1c23}
+ .primary:hover{background:#a6d3ba}
+ #notice:not(:empty){background:#2b2a22}
+ .map-tools,.map-controls,.map-key,.coach,#map-search-results,.compare-date,.compare-divider i:after{background:#15252df2;border-color:#4b6461;color:var(--ink)}
+ .map-key{color:#c9d2c4}
+ .map-search input:focus{background:#0f1c23}
+ .chip,.tags button,#timeline button{background:#1f323a;color:var(--ink);border-color:#3c5258}
+ input:not([type=range]),textarea,.index-tools select{background-color:#0f1c23;border-color:#3c5258}
+ .word-row{border-top-color:#2b3e44}
+ #empty-map{background:#15252ded;border-color:#4b6461}
+ .ocean .place{text-shadow:0 1px 3px #0f1c23,1px 0 3px #0f1c23,-1px 0 3px #0f1c23}
+ .ocean .place:hover{background:#1f323ac9}
+ .bunpro-map .place,.ocean .continent-place,.bunpro-map .continent-place{background:#15252deb;border-color:#4b6461;box-shadow:0 1px 3px #0008}
+ .word-label{background:#15252def;color:#ece5cf;border-color:#4b646191}
+ .word-label:hover,.word-label:focus-visible{background:#1f323a}
+ .pin:before{border-color:#ece5cf}
+ .compass i{background:linear-gradient(90deg,#8cb9b8 50%,#e3eee3 50%)}
+ .compass{color:#d0e5df}
+ .compare-divider i{background:#ece5cf}
+ dialog{border-color:#4b6461}
+ .brand img{filter:brightness(1.15)}
+ .weak-bar{background:linear-gradient(90deg,#5b8fd6 calc(var(--share)*100%),#2b3e44 0)}
+ .kana{color:var(--muted)}
+}

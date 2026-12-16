@@ -7,6 +7,7 @@ import {fileURLToPath} from "node:url";
 // - docs/Density-Map.png from the interactive study: the Start step and the 駅そば step
 //   side by side at waterline 1.80, so the Rail–Meals bridge shows.
 // - site/og-image.png, the 1200×630 link preview: the published atlas at Fit world.
+// - site/icon-192.png and site/icon-512.png for the web app manifest.
 const docs = new URL("../docs/", import.meta.url);
 const browser = await chromium.launch();
 const server = spawn(process.execPath, [fileURLToPath(new URL("serve.mjs", import.meta.url))],
@@ -45,6 +46,16 @@ try {
   await preview.waitForTimeout(400);
   await preview.screenshot({path: fileURLToPath(new URL("../site/og-image.png", import.meta.url))});
   console.log("Wrote site/og-image.png");
+
+  // Home-screen icons for the web app manifest, drawn from the seal on the page color.
+  const seal = await (await import("node:fs/promises")).readFile(new URL("../site/seal.svg", import.meta.url), "utf8");
+  for (const size of [192, 512]) {
+    const icon = await browser.newPage({viewport: {width: size, height: size}, deviceScaleFactor: 1});
+    await icon.setContent(`<!doctype html><style>html,body{margin:0;background:#f9f8f1}svg{display:block;width:${size}px;height:${size}px}</style>${seal}`);
+    await icon.screenshot({path: fileURLToPath(new URL(`../site/icon-${size}.png`, import.meta.url))});
+    await icon.close();
+  }
+  console.log("Wrote site/icon-192.png and site/icon-512.png");
 } finally {
   server.kill();
   await browser.close();

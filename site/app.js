@@ -17,7 +17,7 @@ import {mapImage, globeSea, drawMap, mapCanvas} from "./save-image.js";
 import {readShareState, writeShareState, wordId, findWord} from "./share-state.js";
 import {key, placed, datesFor, atDate, undoBatch} from "./collection.js";
 import {density, islands, coastChanges, reachesFootprint, cell, width as gridWidth, scale} from "./terrain.js";
-import {paint, chartTerrain, position, camera} from "./map.js";
+import {paint, chartTerrain, position, camera, setNight, seaColor} from "./map.js";
 import {bunproBandwidth, describeIslands, spacedLabels, plotVocabulary, dotRadius, groupSubtopics, subtopicLabels, subtopicZoom, wordDetailZoom, wordLabels} from "./bunpro-map.js";
 import {stages, rankOf, categories, markerColor, unknownColor, mixedColor, mixedStripe, newLandColor, distributionMap, localDistribution} from "./proficiency.js";
 import {spellingLayout,spellingRegions,spellingVersion} from "./orthography.js";
@@ -1285,9 +1285,10 @@ function mapLayers() {
     const box=node.getBoundingClientRect();
     return box.left+box.width/2>=rect.left+rect.width*compare.split;
   };
-  return {ocean:$("ocean"),canvases,background:tilted?globeSea:undefined,
+  return {ocean:$("ocean"),canvases,
     labels:[...$("marks").querySelectorAll(".place"),...[...$("word-labels").children].filter(rightOfDivider)],
     pins:[...$("marks").querySelectorAll(".pin")].filter(rightOfDivider),
+    background:tilted?globeSea:seaColor(),
     footer:{left:t("image.footer",{collection:name}),right:comparing()?historyDate(compare.date)+" | "+shown:shown}};
 }
 // Save the map as it is on screen, with the collection, word count and date in a footer.
@@ -1309,6 +1310,18 @@ onVoicesChanged(()=>{if (!$("inspector").hidden && selected && !selectedIsland &
 
 const {showCoach}=bindCoach({onDismiss:renderZoomLabels,historyOpen:()=>Boolean(replay)});
 
+// Night sea chart: follow the system's dark mode, and redraw when it changes.
+const darkMode=matchMedia("(prefers-color-scheme: dark)");
+setNight(darkMode.matches);
+darkMode.addEventListener("change",()=>{
+  setNight(darkMode.matches);
+  flatChart=null;globe=null;if (compare.surface) compare.surface.flat=compare.surface.globe=null;
+  if (land) {renderProjection();renderMarks();}
+});
+// The built site is installable and works offline; the dev server has no manifest or worker.
+if ("serviceWorker" in navigator && document.querySelector('link[rel="manifest"]')) {
+  window.addEventListener("load",()=>navigator.serviceWorker.register(new URL("sw.js",siteRoot),{scope:siteRoot.href}).catch(()=>{}));
+}
 async function start() {
   const urls=["bunpro-atlas.json"];
   if (["127.0.0.1","localhost"].includes(location.hostname)) urls.unshift("local/bunpro.json");

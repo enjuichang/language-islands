@@ -4,6 +4,7 @@
 import {bunproBase, fetchVocabulary, paced, reader} from "./bunpro-fetch.js";
 import {t} from "./i18n.js";
 import {readAtlas} from "./atlas-format.js";
+import {emptyLog, readLog, recordStages, today} from "./stage-log.js";
 import {readSnapshot, catalogFromAtlas, catalogFromCompact, normalize, snapshotChanges} from "./bunpro-catalog.js";
 
 // Bunpro does not send CORS headers to this site (checked 2026-12-13), so a key works only
@@ -39,6 +40,13 @@ async function store(mode, action) {
 export const loadSnapshot = () => store("readonly", s => s.get("snapshot")).catch(() => undefined);
 const saveSnapshot = snapshot => store("readwrite", s => s.put(snapshot, "snapshot"));
 const deleteSnapshot = () => store("readwrite", s => s.delete("snapshot"));
+// Each import's stages are logged beside the snapshot, so History can later show real stage change.
+export const loadStageLog = () => store("readonly", s => s.get("stage-log")).then(readLog).catch(() => emptyLog());
+async function logStages(snapshot) {
+  const observed = /^\d{4}-\d{2}-\d{2}/.test(snapshot.saved_at) ? snapshot.saved_at.slice(0, 10) : today();
+  const log = recordStages(await loadStageLog(), snapshot.words, observed);
+  await store("readwrite", s => s.put(log, "stage-log"));
+}
 
 let catalog = null;
 // The whole-vocabulary layout when published, otherwise Eric's atlas as a partial catalog.
@@ -102,6 +110,8 @@ export function bindMyBunpro({$, atlas, onMap, onRemove}) {
     const map = await mapFrom(snapshot, atlas());
     if (!map.words.length) throw Object.assign(Error(), {i18n:["myBunpro.error.noneplaced", {}]});
     await saveSnapshot(snapshot);
+    // The log is a bonus: an import still succeeds when it can't be written.
+    await logStages(snapshot).catch(() => {});
     const changes = before ? snapshotChanges(before, snapshot) : null;
     progress.textContent = changes ? t("myBunpro.changes", {summary:summary(map), added:changes.added, changed:changes.changed, removed:changes.removed}) : summary(map);
     actions(true);
@@ -149,6 +159,7 @@ export function bindMyBunpro({$, atlas, onMap, onRemove}) {
   $("bunpro-forget").onclick = () => { forgetKey(); actions(true); progress.textContent = t("myBunpro.forgotten"); };
   $("bunpro-remove").onclick = async () => {
     await deleteSnapshot();
+    await store("readwrite", s => s.delete("stage-log")).catch(() => {});
     forgetKey(); actions(false);
     progress.textContent = t("myBunpro.removed");
     onRemove();
